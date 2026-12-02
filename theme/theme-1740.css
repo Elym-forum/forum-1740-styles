@@ -584,7 +584,7 @@ body#modernbb select option { background-color: var(--fond-nuit); color: var(--t
 	z-index: 1;
 }
 #entete-1740 .entete-interieur { display: flex !important; flex-wrap: wrap; }
-body#modernbb #entete-1740 .entete-titre { font-family: 'Grenze Gotisch', serif !important; font-weight: 400 !important; font-size: 62px !important; line-height: 0.95; color: var(--texte-clair) !important; }
+body#modernbb #entete-1740 .entete-titre { font-family: 'Grenze Gotisch', serif !important; font-weight: 400 !important; font-size: 54px !important; line-height: 0.95; white-space: nowrap; color: var(--texte-clair) !important; }
 
 #entete-1740 .entete-gravure {
 	flex: 1 1 230px;
@@ -636,7 +636,7 @@ body#modernbb #entete-1740 .entete-titre { font-family: 'Grenze Gotisch', serif 
 	gap: 10px;
 }
 #entete-1740 .entete-surtitre { font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.3em; color: var(--accent-clair); }
-#entete-1740 .entete-titre { margin: 0; font-family: 'Grenze Gotisch', serif; font-weight: 400; font-size: 62px; line-height: 0.95; color: var(--texte-clair); }
+#entete-1740 .entete-titre { margin: 0; font-family: 'Grenze Gotisch', serif; font-weight: 400; font-size: 54px; line-height: 0.95; color: var(--texte-clair); }
 #entete-1740 .entete-titre a { color: inherit; text-decoration: none; }
 #entete-1740 .entete-motscles { margin: 0; font-size: 15px; color: var(--texte-doux); font-style: italic; }
 #entete-1740 .entete-motscles .sep { color: var(--accent); font-style: normal; }
@@ -823,7 +823,7 @@ html.est-connecte .seulement-invite { display: none !important; }
 }
 
 @media (max-width: 640px) {
-	body#modernbb #entete-1740 .entete-titre { font-size: 46px !important; }
+	body#modernbb #entete-1740 .entete-titre { font-size: 34px !important; white-space: normal; }
 	#entete-1740 .entete-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -6072,6 +6072,9 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content :is(.e-resum
 :is(.postbody, #preview, .balises-1740) .content .page > .songe-recu { margin: 22px 0 0; padding: 0; border: none; outline: none; background: none; }
 :is(.postbody, #preview, .balises-1740) .content .page > .carnet { margin: 0; }
 :is(.postbody, #preview, .balises-1740) .content .page .carnet-tete-1740 .ct-sur-1740 { display: none; } /* le bandeau porte déjà le titre */
+
+/* Smileys affichés par le thème à partir de leur code */
+.content img.smiley-aff-1740 { display: inline; vertical-align: middle; }
 
 /* ---------- lecture.css ---------- */
 /* ==========================================================================

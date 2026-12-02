@@ -1288,3 +1288,6 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content :is(.e-resum
 :is(.postbody, #preview, .balises-1740) .content .page > .songe-recu { margin: 22px 0 0; padding: 0; border: none; outline: none; background: none; }
 :is(.postbody, #preview, .balises-1740) .content .page > .carnet { margin: 0; }
 :is(.postbody, #preview, .balises-1740) .content .page .carnet-tete-1740 .ct-sur-1740 { display: none; } /* le bandeau porte déjà le titre */
+
+/* Smileys affichés par le thème à partir de leur code */
+.content img.smiley-aff-1740 { display: inline; vertical-align: middle; }
