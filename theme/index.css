@@ -213,7 +213,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 .dernier-ligne { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .dernier-ligne .etat-1740 { margin-right: 2px; }
 .dernier-avatar { flex: none; display: block; line-height: 0; width: 36px; height: 36px; margin: 4px; overflow: hidden; border-radius: 50%; outline: 1px solid var(--accent); outline-offset: 3px; }
-.dernier-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; transform: translateY(-15%); }
+.dernier-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; margin-top: -24% !important; }
 .dernier-infos { min-width: 0; flex: 1; line-height: 1.25; }
 .dernier-sujet { display: block; font-size: 17px; color: var(--texte-clair) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dernier-par { display: block; font-size: 15px; color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -387,7 +387,6 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 #legende-1740 .item .rosette-scelle { display: block; }
 #legende-1740 .espace { flex: 1; }
 #legende-1740 .liens { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-#accueil-1740 span.avatar-rond-1740 { display: block; border: 1px solid var(--accent); }
 #legende-1740 .groupes a, #legende-1740 .groupes span { font-size: 16px; }
 
 /* Bloc « qui est en ligne » d'origine : masqué tant qu'il n'est pas déplacé */

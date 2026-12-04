@@ -315,21 +315,20 @@ body#modernbb #legende-1740 a * {
 .rosette-scelle circle.empreinte { fill: none; stroke: #B06A55; stroke-width: 0.9; }
 
 /* ---------- Avatars ronds avec anneau décollé ---------- */
-.avatar-rond-1740,
-.avatar-rond-1740 img {
-	width: 42px;
-	height: 42px;
+.avatar-rond-1740 {
+	display: block;
 	flex: none;
-	object-fit: cover;
+	width: 34px;
+	height: 34px;
+	margin: 4px;
+	overflow: hidden;
 	border-radius: 50%;
-	box-sizing: border-box;
+	outline: 1px solid var(--accent);
+	outline-offset: 3px;
+	line-height: 0;
 }
-.avatar-rond-1740 img,
-img.avatar-rond-1740 {
-	padding: 3px;
-	border: 1px solid var(--accent);
-	background: transparent;
-}
+.avatar-rond-1740 img { display: block; width: 100% !important; height: auto !important; max-width: none !important; margin-top: -24% !important; }
+img.avatar-rond-1740 { width: 42px; height: 42px; margin: 0; padding: 3px; border: 1px solid var(--accent); outline: none; box-sizing: border-box; object-fit: cover; }
 
 /* ---------- Barres de défilement fines ---------- */
 .defile-1740 { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ligne-forte) transparent; }
@@ -812,7 +811,7 @@ html.est-connecte .seulement-invite { display: none !important; }
 #barre-1740 .oeil-ferme { animation: oeil-f-1740 9s ease-in-out infinite; }
 #barre-1740 .oeil-ouvert circle { fill: currentColor; stroke: none; }
 #barre-1740 .barre-avatar:has(img) { display: block; width: 30px; height: 30px; margin: 3px; overflow: hidden; border-radius: 50%; outline: 1px solid var(--accent); outline-offset: 2px; line-height: 0; }
-#barre-1740 .barre-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; transform: translateY(-15%); }
+#barre-1740 .barre-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; margin-top: -24% !important; }
 
 /* Petits écrans : la barre passe en bas */
 @media (max-width: 1100px) {
@@ -970,7 +969,7 @@ body#modernbb { padding-top: 0 !important; }
 	color: var(--texte-clair);
 }
 #panneau-comptes-1740 .pc-avatar:has(img) { display: block; width: 32px; height: 32px; margin: 4px; padding: 0; border: none; overflow: hidden; outline: 1px solid var(--accent); outline-offset: 3px; line-height: 0; }
-#panneau-comptes-1740 .pc-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; transform: translateY(-15%); }
+#panneau-comptes-1740 .pc-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; margin-top: -24% !important; }
 #panneau-comptes-1740 .pc-nom { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #panneau-comptes-1740 .pc-marque { font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.08em; color: var(--accent-clair); }
 #panneau-comptes-1740 .est-actuel { background: rgba(var(--accent-rgb), 0.08); }
@@ -1235,7 +1234,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 .dernier-ligne { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .dernier-ligne .etat-1740 { margin-right: 2px; }
 .dernier-avatar { flex: none; display: block; line-height: 0; width: 36px; height: 36px; margin: 4px; overflow: hidden; border-radius: 50%; outline: 1px solid var(--accent); outline-offset: 3px; }
-.dernier-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; transform: translateY(-15%); }
+.dernier-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; margin-top: -24% !important; }
 .dernier-infos { min-width: 0; flex: 1; line-height: 1.25; }
 .dernier-sujet { display: block; font-size: 17px; color: var(--texte-clair) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dernier-par { display: block; font-size: 15px; color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1409,7 +1408,6 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 #legende-1740 .item .rosette-scelle { display: block; }
 #legende-1740 .espace { flex: 1; }
 #legende-1740 .liens { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-#accueil-1740 span.avatar-rond-1740 { display: block; border: 1px solid var(--accent); }
 #legende-1740 .groupes a, #legende-1740 .groupes span { font-size: 16px; }
 
 /* Bloc « qui est en ligne » d'origine : masqué tant qu'il n'est pas déplacé */
@@ -3114,7 +3112,7 @@ body#modernbb .sujet-1740 .topic-author a { font-style: normal; }
 }
 body#modernbb .sujet-dernier-1740 .dernier-avatar { width: 34px; height: 34px; }
 body#modernbb .sujet-dernier-1740 .dernier-avatar img {
-	transform: translateY(-15%);
+	margin-top: -24% !important;
 	filter: brightness(0.85);
 	transition: filter 0.6s;
 }

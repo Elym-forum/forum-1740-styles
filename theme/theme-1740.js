@@ -1046,7 +1046,7 @@
 		}
 		zone.innerHTML = liste.map(function (e) {
 			var avatar = e.avatar
-				? '<img class="avatar-rond-1740" src="' + echapper(e.avatar) + '" alt="" loading="lazy">'
+				? '<span class="avatar-rond-1740"><img src="' + echapper(e.avatar) + '" alt="" loading="lazy"></span>'
 				: '<span class="avatar-rond-1740" aria-hidden="true"></span>';
 			return '<div class="ecrit">' + avatar +
 				'<div class="ecrit-infos"><a class="ecrit-titre" href="' + echapper(e.lien) + '" title="' + echapper(e.titreComplet) + '">' + echapper(e.titre) + '</a>' +

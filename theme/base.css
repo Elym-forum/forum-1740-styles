@@ -220,21 +220,20 @@ body#modernbb #legende-1740 a * {
 .rosette-scelle circle.empreinte { fill: none; stroke: #B06A55; stroke-width: 0.9; }
 
 /* ---------- Avatars ronds avec anneau décollé ---------- */
-.avatar-rond-1740,
-.avatar-rond-1740 img {
-	width: 42px;
-	height: 42px;
+.avatar-rond-1740 {
+	display: block;
 	flex: none;
-	object-fit: cover;
+	width: 34px;
+	height: 34px;
+	margin: 4px;
+	overflow: hidden;
 	border-radius: 50%;
-	box-sizing: border-box;
+	outline: 1px solid var(--accent);
+	outline-offset: 3px;
+	line-height: 0;
 }
-.avatar-rond-1740 img,
-img.avatar-rond-1740 {
-	padding: 3px;
-	border: 1px solid var(--accent);
-	background: transparent;
-}
+.avatar-rond-1740 img { display: block; width: 100% !important; height: auto !important; max-width: none !important; margin-top: -24% !important; }
+img.avatar-rond-1740 { width: 42px; height: 42px; margin: 0; padding: 3px; border: 1px solid var(--accent); outline: none; box-sizing: border-box; object-fit: cover; }
 
 /* ---------- Barres de défilement fines ---------- */
 .defile-1740 { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ligne-forte) transparent; }

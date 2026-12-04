@@ -286,7 +286,7 @@ body#modernbb .sujet-1740 .topic-author a { font-style: normal; }
 }
 body#modernbb .sujet-dernier-1740 .dernier-avatar { width: 34px; height: 34px; }
 body#modernbb .sujet-dernier-1740 .dernier-avatar img {
-	transform: translateY(-15%);
+	margin-top: -24% !important;
 	filter: brightness(0.85);
 	transition: filter 0.6s;
 }
