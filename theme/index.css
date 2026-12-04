@@ -212,8 +212,8 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 .forum-dernier { display: flex; flex-direction: column; gap: 5px; border-left: 1px solid var(--ligne); padding-left: 14px; min-width: 0; }
 .dernier-ligne { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .dernier-ligne .etat-1740 { margin-right: 2px; }
-.dernier-avatar { flex: none; display: block; line-height: 0; }
-.dernier-avatar img { width: 44px; height: 44px; object-fit: cover; border-radius: 50%; padding: 3px; border: 1px solid var(--accent); box-sizing: border-box; }
+.dernier-avatar { flex: none; display: block; line-height: 0; width: 36px; height: 36px; margin: 4px; overflow: hidden; border-radius: 50%; outline: 1px solid var(--accent); outline-offset: 3px; }
+.dernier-avatar img { display: block; width: 100% !important; height: auto !important; max-width: none !important; transform: translateY(-15%); }
 .dernier-infos { min-width: 0; flex: 1; line-height: 1.25; }
 .dernier-sujet { display: block; font-size: 17px; color: var(--texte-clair) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dernier-par { display: block; font-size: 15px; color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -328,7 +328,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 	border-left: 1px solid var(--ligne);
 	padding: 0 0 0 12px;
 }
-.chapitre-1740[data-gabarit="greffe"] .dernier-avatar img { width: 40px; height: 40px; }
+.chapitre-1740[data-gabarit="greffe"] .dernier-avatar { width: 32px; height: 32px; }
 .chapitre-1740[data-gabarit="greffe"] .dernier-sujet { font-size: 15px; }
 
 /* ---------- Gabarit III : Terres (bandeau + vignettes) ---------- */
@@ -347,7 +347,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 .chapitre-1740[data-gabarit="feu"] .forum-desc { font-size: 16px; line-height: 1.35; }
 .chapitre-1740[data-gabarit="feu"] .forum-stats { display: none; }
 .chapitre-1740[data-gabarit="feu"] .forum-dernier { margin-top: auto; border-left: none; border-top: 1px dotted var(--ligne); padding: 8px 0 0; }
-.chapitre-1740[data-gabarit="feu"] .dernier-avatar img { width: 40px; height: 40px; }
+.chapitre-1740[data-gabarit="feu"] .dernier-avatar { width: 32px; height: 32px; }
 .chapitre-1740[data-gabarit="feu"] .dernier-sujet { font-size: 16px; }
 
 /* Présences (déplacées dans le coin du feu par le script) */
