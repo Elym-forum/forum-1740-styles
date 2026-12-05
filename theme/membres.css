@@ -92,13 +92,13 @@ body#modernbb .recensement-1740 { margin: 0 0 18px; padding: 8px; }
 .ame-medaillon-1740 {
 	position: relative;
 	display: block;
-	width: 150px;
-	height: 184px;
+	width: 122px;
+	height: 188px;
 	margin: 8px 0 6px;
 	padding: 5px;
 	box-sizing: border-box;
 	border: 1px solid var(--accent);
-	border-radius: 50%;
+	border-radius: 0;
 	background: var(--fond-nuit);
 	box-shadow: 0 0 0 4px var(--surface-pleine), 0 0 0 5px var(--ligne-forte), 0 0 0 9px var(--surface-pleine), 0 0 0 10px var(--ligne);
 }
@@ -116,14 +116,13 @@ body#modernbb .recensement-1740 { margin: 0 0 18px; padding: 8px; }
 }
 .ame-medaillon-1740::before { top: -15px; }
 .ame-medaillon-1740::after { bottom: -15px; }
-.ame-cadre-1740 { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.ame-cadre-1740 { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
 body#modernbb .ame-cadre-1740 img {
 	display: block;
 	width: 100% !important;
-	height: 100% !important;
+	height: auto !important;
 	max-width: none !important;
 	max-height: none !important;
-	object-fit: cover;
 	border: none !important;
 	border-radius: 0 !important;
 	filter: brightness(0.85) saturate(0.8) sepia(0.1);

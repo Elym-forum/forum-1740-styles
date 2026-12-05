@@ -334,12 +334,12 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .lettrine::f
 }
 :is(.postbody, #preview, .balises-1740) .content .bandeau + .medaillons { margin-top: -46px; }
 :is(.postbody, #preview, .balises-1740) .content .medaillons img {
-	width: 76px;
+	width: 60px;
 	height: 96px;
 	padding: 3px;
 	box-sizing: border-box;
 	object-fit: cover;
-	border-radius: 50%;
+	border-radius: 0;
 	border: 1px solid var(--accent);
 	outline: 1px solid var(--ligne);
 	outline-offset: 3px;
@@ -422,13 +422,13 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .filtre-1740
 	position: relative;
 	align-self: center;
 	justify-self: center;
-	width: 112px;
+	width: 90px;
 	height: 138px;
 	margin: 12px 0;
 	padding: 4px;
 	box-sizing: border-box;
 	border: 1px solid var(--accent);
-	border-radius: 50%;
+	border-radius: 0;
 	background: var(--fond-nuit);
 	box-shadow: 0 0 0 4px #15130F, 0 0 0 5px var(--ligne-forte), 0 0 0 9px #15130F, 0 0 0 10px var(--ligne);
 }
@@ -446,13 +446,12 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .filtre-1740
 }
 :is(.postbody, #preview, .balises-1740) .content .medaillon-1740::before { top: -14px; }
 :is(.postbody, #preview, .balises-1740) .content .medaillon-1740::after { bottom: -14px; }
-:is(.postbody, #preview, .balises-1740) .content .medaillon-1740 span { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+:is(.postbody, #preview, .balises-1740) .content .medaillon-1740 span { display: block; width: 100%; height: 100%; overflow: hidden; }
 html body#modernbb :is(.postbody, #preview, .balises-1740) .content .medaillon-1740 img {
 	display: block;
 	width: 100% !important;
-	height: 100% !important;
+	height: auto !important;
 	max-width: none !important;
-	object-fit: cover;
 	margin: 0 !important;
 	padding: 0 !important;
 	border: none !important;

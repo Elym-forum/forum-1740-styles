@@ -274,19 +274,19 @@ body#modernbb .sujet-1740 .topic-author a { font-style: normal; }
 	color: var(--texte-clair);
 }
 
-/* Dernier écrit : avatar rond, auteur, date, flèche */
+/* Dernier écrit : avatar (5:8), auteur, date, flèche */
 .sujet-dernier-1740 {
 	display: flex;
 	align-items: center;
 	gap: 10px;
 	min-width: 0;
 	align-self: stretch;
-	padding-left: 14px;
+	padding: 4px 0 4px 14px;
+	overflow: visible !important;
 	border-left: 1px solid var(--ligne);
 }
-body#modernbb .sujet-dernier-1740 .dernier-avatar { width: 34px; height: 34px; }
+body#modernbb .sujet-dernier-1740 .dernier-avatar { width: 25px; height: 40px; margin: 4px; }
 body#modernbb .sujet-dernier-1740 .dernier-avatar img {
-	margin-top: -24% !important;
 	filter: brightness(0.85);
 	transition: filter 0.6s;
 }
