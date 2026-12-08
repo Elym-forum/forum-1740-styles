@@ -1050,7 +1050,7 @@
 				: '<span class="avatar-rond-1740" aria-hidden="true"></span>';
 			return '<div class="ecrit">' + avatar +
 				'<div class="ecrit-infos"><a class="ecrit-titre" href="' + echapper(e.lien) + '" title="' + echapper(e.titreComplet) + '">' + echapper(e.titre) + '</a>' +
-				'<span class="ecrit-meta">' + echapper(e.auteur) + ' · ' + echapper(e.date) + '</span></div>' +
+				'<span class="ecrit-meta">' + echapper(e.auteur) + ' · ' + echapper(dateCourte1740(e.date)) + '</span></div>' +
 				'<a class="ecrit-fleche" href="' + echapper(e.lien) + '" aria-label="Aller au dernier message">\u2192</a></div>';
 		}).join('');
 	}

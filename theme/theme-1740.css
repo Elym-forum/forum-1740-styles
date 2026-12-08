@@ -112,6 +112,41 @@ html[data-theme="ocre"] {
 	src: url("https://cdn.jsdelivr.net/npm/@fontsource/alegreya@5.2.5/files/alegreya-latin-400-italic.woff2") format("woff2");
 	unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
+/* Alegreya grasse (700) : un vrai gras, au lieu du faux gras flou que le navigateur fabrique */
+@font-face {
+	font-family: "Alegreya";
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url("https://cdn.jsdelivr.net/npm/@fontsource/alegreya@5.2.5/files/alegreya-latin-ext-700-normal.woff2") format("woff2");
+	unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+	font-family: "Alegreya";
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url("https://cdn.jsdelivr.net/npm/@fontsource/alegreya@5.2.5/files/alegreya-latin-700-normal.woff2") format("woff2");
+	unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+	font-family: "Alegreya";
+	font-style: italic;
+	font-weight: 700;
+	font-display: swap;
+	size-adjust: 115%;
+	src: url("https://cdn.jsdelivr.net/npm/@fontsource/alegreya@5.2.5/files/alegreya-latin-ext-700-italic.woff2") format("woff2");
+	unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+	font-family: "Alegreya";
+	font-style: italic;
+	font-weight: 700;
+	font-display: swap;
+	size-adjust: 115%;
+	src: url("https://cdn.jsdelivr.net/npm/@fontsource/alegreya@5.2.5/files/alegreya-latin-700-italic.woff2") format("woff2");
+	unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 /* ==========================================================================
    FORUM 1740 — BASE (© Elym)
@@ -2846,7 +2881,6 @@ body#modernbb .chercher-ici-1740 {
 	align-items: center;
 	gap: 4px;
 	margin: 0;
-	border-bottom: 1px solid var(--ligne-forte);
 }
 body#modernbb .chercher-ici-1740 button {
 	display: inline-flex;
@@ -2874,7 +2908,7 @@ body#modernbb .chercher-ici-1740 input[type="text"] {
 }
 body#modernbb .chercher-ici-1740 input[type="text"]::placeholder { color: var(--accent-lien); opacity: 1; }
 body#modernbb .chercher-ici-1740 input[type="text"]:focus { width: 160px; outline: none; }
-body#modernbb .chercher-ici-1740:focus-within { border-bottom-color: var(--accent); }
+body#modernbb .chercher-ici-1740:focus-within input[type="text"] { border-color: var(--accent) !important; }
 
 /* ---------- Sous-forums : forme simple, dans le cadre de la tête ---------- */
 .sous-forums-1740 { align-self: stretch; margin-top: 14px; }
@@ -2990,12 +3024,16 @@ body#modernbb .liste-1740 .groupes-1740 + .groupes-1740 { margin-top: 14px !impo
 .groupe-tete-1740,
 body#modernbb .sujet-1740 {
 	display: grid;
-	grid-template-columns: 24px minmax(0, 1fr) 90px 90px 230px;
+	grid-template-columns: 56px minmax(0, 1fr) 84px 235px;
 	gap: 14px;
 	align-items: center;
 }
+/* Colonne « Vues » retirée : seules les réponses restent */
+body#modernbb .sujet-1740 > .sujet-nb-1740 + .sujet-nb-1740,
+body#modernbb .sujet-1740 > .views,
+.groupe-tete-1740 > .groupe-col-1740 + .groupe-col-1740:not(.groupe-dernier-1740) { display: none !important; }
 .groupe-tete-1740 {
-	padding: 9px 16px;
+	padding: 9px 16px 9px 0;
 	background: rgba(14, 13, 10, 0.55);
 	border-bottom: 3px double var(--ligne);
 	font-family: 'Alegreya SC', serif;
@@ -3019,7 +3057,7 @@ body#modernbb .groupe-liste-1740 {
 body#modernbb .sujet-1740 {
 	position: relative;
 	margin: 0 !important;
-	padding: 12px 16px !important;
+	padding: 12px 16px 12px 0 !important;
 	border: none !important;
 	border-top: 1px solid var(--ligne) !important;
 	border-radius: 0 !important;
@@ -3027,6 +3065,19 @@ body#modernbb .sujet-1740 {
 	transition: background-color 0.4s;
 }
 body#modernbb .sujet-1740:first-child { border-top: none !important; }
+/* Bande de l'icône d'état : plus sombre, finement hachurée, séparée du sujet */
+body#modernbb .sujet-1740::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 56px;
+	background: linear-gradient(rgba(10, 9, 7, 0.55), rgba(10, 9, 7, 0.55)), var(--img-grain);
+	border-right: 1px solid var(--ligne);
+	pointer-events: none;
+}
+body#modernbb .sujet-1740 > .etat-sujet-1740 { position: relative; justify-self: center; border-radius: 50%; background: radial-gradient(circle closest-side, #121110 94%, transparent 100%); }
 body#modernbb .sujet-1740:hover { background-color: rgba(var(--accent-rgb), 0.07) !important; }
 body#modernbb .sujet-vide-1740 {
 	padding: 16px !important;
@@ -3069,7 +3120,7 @@ body#modernbb .sujet-1740 h2.topic-title {
 	padding: 0 !important;
 	border: none !important;
 	font-family: 'Alegreya SC', serif !important;
-	font-size: 19px !important;
+	font-size: 17px !important;
 	font-weight: 400 !important;
 	line-height: 1.2;
 	letter-spacing: 0.03em;
@@ -3130,9 +3181,9 @@ body#modernbb #picture_legend { display: none; }
 
 /* ---------- Petits écrans ---------- */
 @media (max-width: 760px) {
-	.groupe-tete-1740 { grid-template-columns: 24px minmax(0, 1fr); }
+	.groupe-tete-1740 { grid-template-columns: 56px minmax(0, 1fr); }
 	.groupe-col-1740 { display: none; }
-	body#modernbb .sujet-1740 { grid-template-columns: 24px minmax(0, 1fr) 44px; row-gap: 8px; }
+	body#modernbb .sujet-1740 { grid-template-columns: 56px minmax(0, 1fr) 44px; row-gap: 8px; }
 	body#modernbb .sujet-1740 .views { display: none; }
 	.sujet-dernier-1740 { grid-column: 2 / -1; border-left: none; padding-left: 0; border-top: 1px dotted var(--ligne); padding-top: 8px; }
 	body#modernbb .sous-forums-1740 .forum-1740 { grid-template-columns: 24px minmax(0, 1fr) !important; }

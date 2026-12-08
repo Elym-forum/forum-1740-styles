@@ -21,7 +21,6 @@ body#modernbb .chercher-ici-1740 {
 	align-items: center;
 	gap: 4px;
 	margin: 0;
-	border-bottom: 1px solid var(--ligne-forte);
 }
 body#modernbb .chercher-ici-1740 button {
 	display: inline-flex;
@@ -49,7 +48,7 @@ body#modernbb .chercher-ici-1740 input[type="text"] {
 }
 body#modernbb .chercher-ici-1740 input[type="text"]::placeholder { color: var(--accent-lien); opacity: 1; }
 body#modernbb .chercher-ici-1740 input[type="text"]:focus { width: 160px; outline: none; }
-body#modernbb .chercher-ici-1740:focus-within { border-bottom-color: var(--accent); }
+body#modernbb .chercher-ici-1740:focus-within input[type="text"] { border-color: var(--accent) !important; }
 
 /* ---------- Sous-forums : forme simple, dans le cadre de la tête ---------- */
 .sous-forums-1740 { align-self: stretch; margin-top: 14px; }
@@ -165,12 +164,16 @@ body#modernbb .liste-1740 .groupes-1740 + .groupes-1740 { margin-top: 14px !impo
 .groupe-tete-1740,
 body#modernbb .sujet-1740 {
 	display: grid;
-	grid-template-columns: 24px minmax(0, 1fr) 90px 90px 230px;
+	grid-template-columns: 56px minmax(0, 1fr) 84px 235px;
 	gap: 14px;
 	align-items: center;
 }
+/* Colonne « Vues » retirée : seules les réponses restent */
+body#modernbb .sujet-1740 > .sujet-nb-1740 + .sujet-nb-1740,
+body#modernbb .sujet-1740 > .views,
+.groupe-tete-1740 > .groupe-col-1740 + .groupe-col-1740:not(.groupe-dernier-1740) { display: none !important; }
 .groupe-tete-1740 {
-	padding: 9px 16px;
+	padding: 9px 16px 9px 0;
 	background: rgba(14, 13, 10, 0.55);
 	border-bottom: 3px double var(--ligne);
 	font-family: 'Alegreya SC', serif;
@@ -194,7 +197,7 @@ body#modernbb .groupe-liste-1740 {
 body#modernbb .sujet-1740 {
 	position: relative;
 	margin: 0 !important;
-	padding: 12px 16px !important;
+	padding: 12px 16px 12px 0 !important;
 	border: none !important;
 	border-top: 1px solid var(--ligne) !important;
 	border-radius: 0 !important;
@@ -202,6 +205,19 @@ body#modernbb .sujet-1740 {
 	transition: background-color 0.4s;
 }
 body#modernbb .sujet-1740:first-child { border-top: none !important; }
+/* Bande de l'icône d'état : plus sombre, finement hachurée, séparée du sujet */
+body#modernbb .sujet-1740::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 56px;
+	background: linear-gradient(rgba(10, 9, 7, 0.55), rgba(10, 9, 7, 0.55)), var(--img-grain);
+	border-right: 1px solid var(--ligne);
+	pointer-events: none;
+}
+body#modernbb .sujet-1740 > .etat-sujet-1740 { position: relative; justify-self: center; border-radius: 50%; background: radial-gradient(circle closest-side, #121110 94%, transparent 100%); }
 body#modernbb .sujet-1740:hover { background-color: rgba(var(--accent-rgb), 0.07) !important; }
 body#modernbb .sujet-vide-1740 {
 	padding: 16px !important;
@@ -244,7 +260,7 @@ body#modernbb .sujet-1740 h2.topic-title {
 	padding: 0 !important;
 	border: none !important;
 	font-family: 'Alegreya SC', serif !important;
-	font-size: 19px !important;
+	font-size: 17px !important;
 	font-weight: 400 !important;
 	line-height: 1.2;
 	letter-spacing: 0.03em;
@@ -305,9 +321,9 @@ body#modernbb #picture_legend { display: none; }
 
 /* ---------- Petits écrans ---------- */
 @media (max-width: 760px) {
-	.groupe-tete-1740 { grid-template-columns: 24px minmax(0, 1fr); }
+	.groupe-tete-1740 { grid-template-columns: 56px minmax(0, 1fr); }
 	.groupe-col-1740 { display: none; }
-	body#modernbb .sujet-1740 { grid-template-columns: 24px minmax(0, 1fr) 44px; row-gap: 8px; }
+	body#modernbb .sujet-1740 { grid-template-columns: 56px minmax(0, 1fr) 44px; row-gap: 8px; }
 	body#modernbb .sujet-1740 .views { display: none; }
 	.sujet-dernier-1740 { grid-column: 2 / -1; border-left: none; padding-left: 0; border-top: 1px dotted var(--ligne); padding-top: 8px; }
 	body#modernbb .sous-forums-1740 .forum-1740 { grid-template-columns: 24px minmax(0, 1fr) !important; }
