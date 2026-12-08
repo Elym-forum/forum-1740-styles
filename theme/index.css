@@ -389,6 +389,34 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 #legende-1740 .liens { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 #legende-1740 .groupes a, #legende-1740 .groupes span { font-size: 16px; }
 
+/* Bande des groupes : remplace la légende des icônes et les liens */
+#legende-1740.a-groupes-1740 { display: block; padding: 8px 12px 9px; }
+#legende-1740.a-groupes-1740 > :not(.gf-1740) { display: none !important; }
+.gf-liste-1740 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 2px; }
+.gf-groupe-1740 {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 5px;
+	outline: 1px solid transparent;
+	outline-offset: -1px;
+	font-family: 'Alegreya SC', serif;
+	font-size: 14px;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+	color: var(--gf) !important;
+	text-decoration: none !important;
+	transition: background-color 0.4s, outline-color 0.4s;
+}
+.gf-groupe-1740.actif,
+.gf-groupe-1740:focus-visible { background: rgba(255, 255, 255, 0.035); outline-color: var(--gf); }
+.gf-losange-1740 { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
+.gf-losange-1740::before { content: ""; position: absolute; inset: 4px; border: 1px solid var(--gf); background: rgba(10, 9, 7, 0.6); transform: rotate(45deg); }
+.gf-losange-1740 svg { position: relative; width: 14px; height: 14px; fill: none; stroke: var(--gf); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.gf-desc-1740 { margin: 4px 0 0; height: 22px; line-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 15px; font-style: italic; color: var(--texte-doux); }
+.gf-desc-1740 b { font-style: normal; font-weight: 400; line-height: 0; }
+@media (max-width: 640px) { .gf-desc-1740 { height: 44px; line-height: 22px; white-space: normal; } }
+
 /* Bloc « qui est en ligne » d'origine : masqué tant qu'il n'est pas déplacé */
 #presences-source-1740 { display: none; }
 

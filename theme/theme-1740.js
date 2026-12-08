@@ -1014,6 +1014,7 @@
 						if (zoneLiens) { zoneLiens.appendChild(a); }
 					});
 					droite.appendChild(legende);
+					initGroupesFeu(legende);
 				}
 			}
 		});
@@ -1024,6 +1025,60 @@
 		if (presencesOrphelines && source) { source.style.display = 'block'; source.classList.add('boite-1740'); }
 
 		$$('.forum-1740').forEach(function (li) { accorderStats(li); preparerForum(li); });
+	}
+
+
+	/* ------------------------------------------------------------------
+	   Bande des groupes (coin du feu) : rune, nom, description au survol.
+	   Les liens viennent de la légende des groupes de Forumactif ; les
+	   données peuvent être remplacées par window.GROUPES_1740.
+	   ------------------------------------------------------------------ */
+	var GROUPES_1740 = window.GROUPES_1740 || [
+		{ nom: 'La Paille', entite: "L'Affamée", couleur: '#C9B27A', rune: 'M6 2 L3 5 L6 8 M8 6 L11 9 L8 12' },
+		{ nom: "L'Épine", entite: 'Le Couvert', couleur: '#58836A', rune: 'M5 1.5 V12.5 M5 4.5 L9 7 L5 9.5' },
+		{ nom: 'Le Givre', entite: "L'Hivernant", couleur: '#9198A6', rune: 'M7 1.5 V12.5' },
+		{ nom: 'La Coupe', entite: 'La Puiseuse', couleur: '#6E95AE', rune: 'M5 1.5 V12.5 M5 1.5 L9.5 5.5' },
+		{ nom: 'La Clé', entite: 'Le Seuil', couleur: '#D4845A', rune: 'M2.5 3 V11 L11.5 3 V11 Z' },
+		{ nom: 'Mains nues', entite: '', couleur: '#A87A88', rune: 'M3.5 1.5 V12.5 M10.5 1.5 V12.5 M3.5 1.5 L10.5 7 M10.5 1.5 L3.5 7' }
+	];
+	var GROUPES_DEFAUT_1740 = 'Survolez un groupe pour connaître son pacte.';
+	function normaliserNom1740(t) {
+		return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019']/g, "'").replace(/\s+/g, ' ').trim().toLowerCase().replace(/^(la |le |les |l')/, '');
+	}
+	function initGroupesFeu(legende) {
+		if (!legende || $('.gf-1740', legende)) { return; }
+		var liens = {};
+		$$('.groupes a', legende).forEach(function (a) { liens[normaliserNom1740(a.textContent)] = a; });
+		var bande = document.createElement('div');
+		bande.className = 'gf-1740';
+		var liste = document.createElement('div');
+		liste.className = 'gf-liste-1740';
+		var desc = document.createElement('p');
+		desc.className = 'gf-desc-1740';
+		desc.setAttribute('aria-live', 'polite');
+		desc.textContent = GROUPES_DEFAUT_1740;
+		GROUPES_1740.forEach(function (g) {
+			var a = liens[normaliserNom1740(g.nom)];
+			var el = document.createElement(a ? 'a' : 'span');
+			if (a) { el.href = a.getAttribute('href'); }
+			el.className = 'gf-groupe-1740';
+			el.style.setProperty('--gf', g.couleur);
+			el.innerHTML = '<span class="gf-losange-1740" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="' + echapper(g.rune) + '"></path></svg></span><span class="gf-nom-1740">' + echapper(g.nom) + '</span>';
+			var texte = g.entite
+				? 'Regroupe les villageois et villageoises ayant un pacte avec <b style="color:' + echapper(g.couleur) + '">' + echapper(g.entite) + '</b>.'
+				: "Regroupe les villageois et villageoises qui n'ont conclu aucun pacte.";
+			var montrer = function () { desc.innerHTML = texte; el.classList.add('actif'); };
+			var cacher = function () { desc.textContent = GROUPES_DEFAUT_1740; el.classList.remove('actif'); };
+			el.addEventListener('mouseenter', montrer);
+			el.addEventListener('mouseleave', cacher);
+			el.addEventListener('focus', montrer);
+			el.addEventListener('blur', cacher);
+			liste.appendChild(el);
+		});
+		bande.appendChild(liste);
+		bande.appendChild(desc);
+		legende.appendChild(bande);
+		legende.classList.add('a-groupes-1740');
 	}
 
 	/* ------------------------------------------------------------------
