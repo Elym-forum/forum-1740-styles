@@ -348,14 +348,10 @@ html body#modernbb .sous-forums-1740 .forum-stats { display: none !important; }
 html body#modernbb .sous-forums-1740 .forum-1740 { grid-template-columns: 24px minmax(0, 1fr) 340px !important; align-items: center; min-height: 0; padding-top: 12px; padding-bottom: 12px; }
 html body#modernbb .sous-forums-1740 .forum-infos { align-self: center; }
 html body#modernbb .sous-forums-1740 .forum-dernier { align-self: center; padding-top: 4px; padding-bottom: 4px; }
-/* Liste des sujets : dernier écrit plus large, chiffres sans le « 0 » en forme de « o » */
-.groupe-tete-1740,
-body#modernbb .sujet-1740 { grid-template-columns: 24px minmax(0, 1fr) 80px 80px 290px; }
+/* Liste des sujets : chiffres sans le « 0 » en forme de « o » (les colonnes sont réglées plus haut) */
 .sujet-nb-1740 { font-variant-numeric: lining-nums; }
 @media (max-width: 760px) {
 	html body#modernbb .sous-forums-1740 .forum-1740 { grid-template-columns: 24px minmax(0, 1fr) !important; }
-	.groupe-tete-1740 { grid-template-columns: 24px minmax(0, 1fr); }
-	body#modernbb .sujet-1740 { grid-template-columns: 24px minmax(0, 1fr) 44px; }
 }
 
 /* Sous-forums : on retire les zones vides sous le titre pour qu'il soit centré */
