@@ -1676,6 +1676,179 @@
 	}
 
 	/* ------------------------------------------------------------------
+	   États des sujets : Fermé, Présages, Ouvert
+	   Le menu « couleur du titre » de Forumactif sert à choisir l'état du
+	   sujet (lu aussi par le Veilleur) : aucune couleur = Fermé,
+	   #FF9933 = Présages, #660000 = Ouvert. La couleur n'est jamais
+	   affichée : une marque se place à gauche du titre.
+	   ------------------------------------------------------------------ */
+	var COULEUR_OUVERT_1740 = '#660000';
+	var COULEUR_PRESAGES_1740 = '#FF9933';
+	var ETATS_SUJET_1740 = {
+		ferme: {
+			nom: 'Fermé',
+			bulle: 'Fermé : le Veilleur ne viendra pas',
+			aide: 'Le Veilleur ne viendra pas. Pour les scènes qu\u2019on veut garder à soi.',
+			dessin: '<path d="M12 4l7 8-7 8-7-8z"></path>'
+		},
+		presages: {
+			nom: 'Présages',
+			bulle: 'Présages : des signes, jamais de créature',
+			aide: 'Des signes, une ambiance, un indice. Jamais de créature.',
+			dessin: '<path d="M12 4l7 8-7 8-7-8z"></path><path d="M5 12l7 8 7-8z" fill="currentColor" stroke="none"></path>'
+		},
+		ouvert: {
+			nom: 'Ouvert',
+			bulle: 'Ouvert : tout peut arriver',
+			aide: 'Tout peut arriver, selon le courroux du lieu.',
+			dessin: '<path d="M12 4l7 8-7 8-7-8z" fill="currentColor"></path>'
+		}
+	};
+
+	function couleurHex1740(c) {
+		c = String(c || '').trim().toLowerCase();
+		var rgb = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/.exec(c);
+		if (rgb) {
+			c = '#' + [rgb[1], rgb[2], rgb[3]].map(function (n) {
+				var h = parseInt(n, 10).toString(16);
+				return h.length === 1 ? '0' + h : h;
+			}).join('');
+		}
+		return c;
+	}
+
+	function etatDeCouleur1740(c) {
+		c = couleurHex1740(c);
+		if (c === COULEUR_OUVERT_1740.toLowerCase()) { return 'ouvert'; }
+		if (c === COULEUR_PRESAGES_1740.toLowerCase()) { return 'presages'; }
+		return 'ferme';
+	}
+
+	function marqueEtat1740(etat) {
+		var e = ETATS_SUJET_1740[etat];
+		var span = document.createElement('span');
+		span.className = 'marque-etat-1740 etat-' + etat;
+		span.setAttribute('role', 'img');
+		span.setAttribute('aria-label', e.nom);
+		span.title = e.bulle;
+		span.innerHTML = '<svg viewBox="4 3 16 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter" aria-hidden="true">' + e.dessin + '</svg>';
+		return span;
+	}
+
+	// Retire la couleur d'un titre et renvoie l'état qu'elle portait
+	function retirerCouleurTitre1740(lien) {
+		var etat = 'ferme';
+		$$('span[style*="color"]', lien).forEach(function (s) {
+			if (s.classList.contains('usr_grp_clr')) { return; }
+			if (etat === 'ferme') { etat = etatDeCouleur1740(s.style.color); }
+			while (s.firstChild) { s.parentNode.insertBefore(s.firstChild, s); }
+			s.parentNode.removeChild(s);
+		});
+		return etat;
+	}
+
+	function initEtatsSujets() {
+		// 1. En haut d'un sujet (avant tout le reste : la couleur sert à lire l'état)
+		var titreSujet = $('.post-1740') ? $('h1.page-title') : null;
+		if (titreSujet && !titreSujet.hasAttribute('data-etat-1740')) {
+			var etatSujet = retirerCouleurTitre1740(titreSujet);
+			titreSujet.setAttribute('data-etat-1740', etatSujet);
+			if (etatSujet !== 'ferme') {
+				var m = marqueEtat1740(etatSujet);
+				m.classList.add('avec-nom-1740');
+				m.removeAttribute('role');
+				m.removeAttribute('aria-label');
+				m.insertAdjacentHTML('beforeend', '<span>' + (etatSujet === 'ouvert' ? 'Ouvert aux rencontres' : 'Présages seulement') + '</span>');
+				titreSujet.parentNode.insertBefore(m, titreSujet.nextSibling);
+			}
+		}
+
+		// 2. Listes de sujets : marque à gauche du titre
+		$$('a.topictitle').forEach(function (lien) {
+			if (lien.hasAttribute('data-etat-1740')) { return; }
+			var etat = retirerCouleurTitre1740(lien);
+			lien.setAttribute('data-etat-1740', etat);
+			lien.parentNode.insertBefore(marqueEtat1740(etat), lien);
+			lien.parentNode.classList.add('a-marque-1740');
+		});
+
+		// 3. Ailleurs (derniers écrits, widgets) : on retire seulement la couleur des titres de sujets
+		$$('a[href*="/t"]').forEach(function (a) {
+			if (a.classList.contains('topictitle') || !/\/t\d+-/.test(a.getAttribute('href') || '')) { return; }
+			if ($('span[style*="color"]:not(.usr_grp_clr)', a)) { retirerCouleurTitre1740(a); }
+		});
+
+		// 4. Formulaire : le menu de couleur devient le choix de l'état
+		var menu = $('select[name="topic_color"]');
+		if (!menu || menu.hasAttribute('data-etat-1740')) { return; }
+		menu.setAttribute('data-etat-1740', '1');
+		var actuel = etatDeCouleur1740(menu.value);
+		var valeurFerme = '';
+		for (var i = 0; i < menu.options.length; i++) {
+			if (!/^#[0-9a-f]{6}$/i.test(menu.options[i].value)) { valeurFerme = menu.options[i].value; break; }
+		}
+		menu.innerHTML = '';
+		[['ferme', valeurFerme], ['presages', COULEUR_PRESAGES_1740], ['ouvert', COULEUR_OUVERT_1740]].forEach(function (x) {
+			var o = document.createElement('option');
+			o.value = x[1];
+			o.textContent = ETATS_SUJET_1740[x[0]].nom;
+			o.setAttribute('data-etat', x[0]);
+			if (x[0] === actuel) { o.selected = true; }
+			menu.appendChild(o);
+		});
+		menu.removeAttribute('onchange');   // le menu ne colore plus le champ du titre
+		menu.removeAttribute('style');
+		menu.classList.add('etat-menu-1740');
+		menu.setAttribute('aria-label', 'État du sujet');
+		var champTitre = menu.form ? $('input[name="subject"]', menu.form) : null;
+
+		// Une rangée à part, « Intervention », sous le titre du sujet (même forme que les autres rangées)
+		var rangTitre = menu.closest('dl');
+		var bloc = document.createElement('span');
+		bloc.className = 'etat-choix-1740';
+		var aide = document.createElement('span');
+		aide.className = 'etat-aide-1740';
+		aide.setAttribute('aria-live', 'polite');
+		if (rangTitre) {
+			var rang = document.createElement('dl');
+			rang.className = rangTitre.className + ' etat-rang-1740';
+			var dtTitre = $('dt', rangTitre);
+			var dt = document.createElement('dt');
+			if (dtTitre) { dt.className = dtTitre.className; }
+			var etiq = document.createElement('label');
+			var etiqTitre = dtTitre ? $('label', dtTitre) : null;
+			if (etiqTitre) { etiq.className = etiqTitre.className; }
+			menu.id = menu.id || 'etat-menu-1740';
+			etiq.setAttribute('for', menu.id);
+			etiq.textContent = 'Intervention';
+			dt.appendChild(etiq);
+			var dd = document.createElement('dd');
+			var ddTitre = $('dd', rangTitre);
+			if (ddTitre) { dd.className = ddTitre.className; }
+			dd.appendChild(bloc);
+			rang.appendChild(dt);
+			rang.appendChild(dd);
+			rangTitre.parentNode.insertBefore(rang, rangTitre.nextSibling);
+		} else {
+			menu.parentNode.insertBefore(bloc, menu);
+		}
+		bloc.appendChild(menu);
+		bloc.appendChild(aide);
+		function majEtat() {
+			var etat = menu.options[menu.selectedIndex].getAttribute('data-etat');
+			var vieille = $('.marque-etat-1740', bloc);
+			if (vieille) { bloc.removeChild(vieille); }
+			var mq = marqueEtat1740(etat);
+			mq.setAttribute('aria-hidden', 'true');
+			bloc.insertBefore(mq, menu);
+			aide.textContent = ETATS_SUJET_1740[etat].aide;
+			if (champTitre) { champTitre.style.color = ''; }
+		}
+		menu.addEventListener('change', majEtat);
+		majEtat();
+	}
+
+	/* ------------------------------------------------------------------
 	   Démarrage
 	   ------------------------------------------------------------------ */
 	/* ---------- Topic'it : retiré des formulaires (connexion, inscription) ---------- */
@@ -3374,6 +3547,7 @@
 		deplacerRaccourcis();
 		initPied();
 		if ($('.post-1740')) { initSujet(); }
+		initEtatsSujets();
 		if ($('.forum-tete-1740')) { initListe(); }
 		initProgression();
 		if ($('.lettres-tete-1740')) { initLettres(); initOngletsLettres(); }

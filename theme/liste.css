@@ -375,3 +375,25 @@ html body#modernbb .sous-forums-1740 .forum-tete { margin: 0 !important; }
 html body#modernbb .sujet-cadre-1740.forum-tete-1740 { padding: var(--esp) 8px 10px !important; }
 html body#modernbb .forum-tete-1740 .sujet-ligne-1740 { padding: 0 8px; box-sizing: border-box; }
 html body#modernbb .forum-tete-1740 .sous-forums-1740 { margin-top: 16px; }
+
+
+/* ===== États des sujets : losange Présages / Ouvert devant le titre ===== */
+/* Le losange ne dépasse jamais la hauteur des capitales du titre (0,7 em), posé sur la ligne de base */
+.marque-etat-1740 { display: inline-block; width: 0.62em; height: 0.7em; margin-right: 0.45em; vertical-align: baseline; color: #A9A190; }
+.marque-etat-1740 svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.marque-etat-1740.etat-presages { color: #C9B27A; }
+.marque-etat-1740.etat-ouvert { color: #B8705A; }
+.marque-etat-1740.etat-ferme { color: #7A7466; }
+/* Fermé : losange vide et discret, surtout pour aligner les titres */
+.topic-title .marque-etat-1740.etat-ferme { opacity: .55; }
+/* Titre long : le losange reste sur la première ligne, le titre passe à la ligne à côté de lui */
+.topic-title.a-marque-1740 { display: flex; align-items: baseline; }
+.topic-title.a-marque-1740 .marque-etat-1740 { flex: none; }
+
+/* En haut d'un sujet : le losange et son nom, en petites capitales */
+.marque-etat-1740.avec-nom-1740 { display: inline-flex; align-items: center; gap: 8px; width: auto; height: auto; margin: 10px 0 0; font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: .06em; }
+.marque-etat-1740.avec-nom-1740 svg { width: 10px; height: 11px; }
+/* Formulaire : rangée « Intervention » */
+.etat-choix-1740 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.etat-choix-1740 .marque-etat-1740 { width: 12px; height: 14px; margin: 0; }
+.etat-aide-1740 { flex-basis: 100%; font-style: italic; font-size: 15px; color: #A9A190; }
