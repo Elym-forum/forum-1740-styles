@@ -1896,8 +1896,33 @@
 		// Champ de la description (où le moment est écrit)
 		var champDesc = formulaire ? $('input[name="topic_desc"], input[name="description"], input[name*="desc" i]', formulaire) : null;
 
+		// Mode du formulaire (lu dans le formulaire lui-même, pour que l'aperçu garde le bon mode)
+		var champMode = formulaire ? $('input[name="mode"]', formulaire) : null;
+		var modeForm = champMode ? champMode.value : ((/[?&]mode=([a-z]+)/.exec(location.search) || [])[1] || '');
+
+		// Modification d'un sujet publié : le titre est verrouillé, sauf pour le staff
+		// (le Veilleur reconnaît un sujet à son numéro et à son titre)
+		var estStaff = !!(window._userdata && (String(_userdata.user_level) === '1' || String(_userdata.user_level) === '2'));
+		var verrouille = modeForm === 'editpost';
+		if (champTitre && (verrouille || modeForm === 'newtopic') && !estStaff) {
+			if (verrouille) {
+				champTitre.readOnly = true;
+				champTitre.classList.add('titre-verrou-1740');
+			}
+			champTitre.setAttribute('aria-describedby', 'titre-verrou-aide-1740');
+			var aideTitre = document.createElement('span');
+			aideTitre.className = 'choix-aide-1740';
+			aideTitre.id = 'titre-verrou-aide-1740';
+			aideTitre.textContent = verrouille
+				? 'Le titre ne peut plus être modifié après la publication. Écris au staff au besoin.'
+				: 'Choisis bien ton titre : il ne pourra plus être modifié après la publication.';
+			var ddTitreSujet = champTitre.closest('dd') || champTitre.parentNode;
+			ddTitreSujet.classList.add('desc-dd-1740');
+			ddTitreSujet.appendChild(aideTitre);
+		}
+
 		// Nouveau sujet : rien n'est choisi d'avance. Modification ou aperçu : l'état actuel est gardé.
-		var nouveauSujet = /mode=newtopic/.test(location.href);
+		var nouveauSujet = modeForm === 'newtopic';
 		var etatChoisi = nouveauSujet ? '' : actuel;
 		var momentChoisi = null;
 		if (champDesc) {

@@ -422,3 +422,4 @@ html body#modernbb .choix-erreur-1740 { font-size: 16px; font-style: normal; col
 html body#modernbb .choix-erreur-1740::before { content: '\25C6'; margin-right: 6px; font-size: 11px; vertical-align: 1px; }
 html body#modernbb .choix-erreur-1740:empty { display: none !important; }
 html body#modernbb .desc-dd-1740 { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+html body#modernbb input.titre-verrou-1740 { opacity: .6; cursor: not-allowed; }

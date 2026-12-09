@@ -364,7 +364,7 @@ function examinerSousForum() {
 //  À coller À LA SUITE du code existant (sans rien retirer).
 // =====================================================================
 
-var SIMULATION = true;  // true = le Veilleur décide mais NE POSTE PAS (tout est écrit dans le journal)
+var SIMULATION = false;  // true = le Veilleur décide mais NE POSTE PAS (tout est écrit dans le journal)
 
 // ===== Préparation des nouveaux onglets (à exécuter une fois) =====
 function preparerEtape2() {
@@ -517,9 +517,13 @@ function saisonActuelle(reglages) {
 //   Courroux 2–3 : à toute heure, deux fois plus probable à son moment habituel.
 //   Courroux 4–5 : à toute heure, le moment ne compte plus.
 // Un sujet sans moment indiqué compte comme « hors du moment habituel ».
+// Les créatures de type « quête » ne sont jamais tirées : le staff ouvre lui-même ces sujets.
 function creaturesPossibles(liste, moment, niveau, saison) {
   var possibles = [];
   liste.forEach(function (c) {
+    if (c.type === 'quete') {
+      return;   // les quêtes sont ouvertes par le staff, jamais tirées au hasard
+    }
     if (saison && c.saisons.length && c.saisons.indexOf(saison) === -1) {
       return;
     }
@@ -539,7 +543,18 @@ function creaturesPossibles(liste, moment, niveau, saison) {
   return possibles;
 }
 
-// Historique des interventions publiées, lu une seule fois par passage : { idSujet: { nb, derniere } }
+// Historique des interventions publiées, lu une seule fois par passage.
+// Clé « numéro|titre » (colonne L) : Forumactif peut redonner le numéro d'un sujet supprimé à un nouveau sujet,
+// le titre permet alors de les distinguer. Les anciennes lignes sans titre gardent la clé « numéro ».
+function cleSujet(id, titre) {
+  var t = simplifier(titre).replace(/\s+/g, ' ');
+  return t ? id + '|' + t : String(id);
+}
+
+function historiqueDe(historique, sujet) {
+  return historique[cleSujet(sujet.id, sujet.titre)] || historique[String(sujet.id)] || { nb: 0, derniere: null };
+}
+
 function lireHistorique() {
   var lignes = onglet('Rencontres').getDataRange().getValues();
   var h = {};
@@ -549,12 +564,13 @@ function lireHistorique() {
     if (!id || issue === 'refusé' || !(lignes[i][0] instanceof Date)) {
       continue;
     }
-    if (!h[id]) {
-      h[id] = { nb: 0, derniere: null };
+    var cle = cleSujet(id, lignes[i][11]);
+    if (!h[cle]) {
+      h[cle] = { nb: 0, derniere: null };
     }
-    h[id].nb++;
-    if (!h[id].derniere || lignes[i][0] > h[id].derniere) {
-      h[id].derniere = lignes[i][0];
+    h[cle].nb++;
+    if (!h[cle].derniere || lignes[i][0] > h[cle].derniere) {
+      h[cle].derniere = lignes[i][0];
     }
   }
   return h;
@@ -682,7 +698,7 @@ function deciderIntervention(sujet, lieu, reglages, pseudoVeilleur, historique) 
     return { raison: 'sujet fermé' };
   }
   // Nombre maximum d'interventions spontanées par sujet (les suites d'une rencontre ne comptent pas ici)
-  var deja = historique[sujet.id] || { nb: 0, derniere: null };
+  var deja = historiqueDe(historique, sujet);
   var max = nombre(reglages.MAX_PAR_SUJET, 1);
   if (max > 0 && deja.nb >= max) {
     return { raison: 'déjà visité (' + deja.nb + ' intervention' + (deja.nb > 1 ? 's' : '') + ')' };
@@ -709,9 +725,9 @@ function deciderIntervention(sujet, lieu, reglages, pseudoVeilleur, historique) 
   var possibles = creaturesPossibles(lieu.creatures || [], sujet.moment, lieu.niveau, saisonActuelle(reglages));
   var choix = null;
 
-  // Sujet ouvert : une part des interventions sont des rencontres (ou le début d'une quête)
+  // Sujet ouvert : une part des interventions sont des rencontres
   if (sujet.etat === 'ouvert' && Math.random() < nombre(reglages.PART_RENCONTRE, 0)) {
-    var rencontres = possibles.filter(function (c) { return c.type === 'rencontre' || c.type === 'quete'; });
+    var rencontres = possibles.filter(function (c) { return c.type === 'rencontre'; });
     if (rencontres.length) {
       choix = choisirPondere(rencontres);
     }
@@ -729,9 +745,6 @@ function deciderIntervention(sujet, lieu, reglages, pseudoVeilleur, historique) 
 
   var noms = { rencontre: 'rencontre', quete: 'quête', presage: 'présage', apparition: 'apparition' };
   var textes = lireTextes(choix.type, choix.nom, lieu);
-  if (!textes.length && choix.type === 'quete') {
-    textes = lireTextes('rencontre', choix.nom, lieu);   // une quête peut commencer par un texte de rencontre
-  }
   if (!textes.length) {
     return { raison: 'aucun texte de type « ' + noms[choix.type] + ' »' + (choix.nom ? ' pour ' + choix.nom : '') };
   }
@@ -750,7 +763,7 @@ function deciderRepousse(sujet, lieu, reglages, pseudoVeilleur, historique) {
   if (sujet.etat === 'ferme' && !oui(reglages.REPOUSSE_SUJETS_FERMES)) {
     return { raison: 'sujet fermé' };
   }
-  if ((historique[sujet.id] || { nb: 0 }).nb > 0) {
+  if (historiqueDe(historique, sujet).nb > 0) {
     return { raison: 'déjà repoussé' };
   }
   if (dernierEstVeilleur(sujet, pseudoVeilleur)) {
@@ -788,6 +801,9 @@ function passage() {
     var reglages = lireReglages();
     var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
     var journal = onglet('Rencontres');
+    if (!String(journal.getRange(1, 12).getValue()).trim()) {
+      journal.getRange(1, 12).setValue('Titre du sujet');
+    }
     Logger.log('Réglages lus : ' + JSON.stringify(reglages));
     Logger.log('Saison : ' + (reglages.SAISON || '(non vérifiée)') + (SIMULATION ? ' · SIMULATION' : ''));
     var jar = {};
@@ -823,7 +839,7 @@ function passage() {
         Logger.log('    ' + (ok ? 'publié' : 'REFUSÉ par le forum (rien n\'a été inscrit comme publié)'));
         journal.appendRow([
           new Date(), s.id, lieu.id, lieu.nom, d.creature, d.type,
-          ok ? 'posté' : 'refusé', lieu.niveau, lieu.niveau, d.protecteur || '', s.moment || ''
+          ok ? 'posté' : 'refusé', lieu.niveau, lieu.niveau, d.protecteur || '', s.moment || '', s.titre
         ]);
       });
     });
