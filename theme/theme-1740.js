@@ -718,17 +718,34 @@
 	/* ------------------------------------------------------------------
 	   4. Accueil : courroux et rumeurs
 	   ------------------------------------------------------------------ */
+	// Humeur affichée à côté de la jauge de l'accueil, selon la moyenne des lieux (0 à 5)
+	var HUMEURS_1740 = ['elles dorment', 'elles veillent', 'elles rôdent', 'elles s\u2019agitent', 'elles grondent', 'elles se déchaînent'];
+
 	function initCourroux() {
 		var jauge = $('#accueil-1740 .jauge');
 		if (!jauge) { return; }
-		var niveau = Math.max(0, Math.min(10, parseInt(jauge.getAttribute('data-niveau'), 10) || 0));
-		jauge.setAttribute('aria-label', 'Courroux des créatures : ' + niveau + ' sur 10');
-		var cases = $$('span', jauge);
-		cases.forEach(function (c, i) {
-			c.classList.toggle('rempli', i < niveau);
-			c.classList.toggle('braise', i === niveau - 1);
+		function appliquer(niveau) {
+			niveau = Math.max(0, Math.min(10, niveau));
+			jauge.setAttribute('aria-label', 'Courroux des créatures : ' + niveau + ' sur 10');
+			var cases = $$('span', jauge);
+			cases.forEach(function (c, i) {
+				c.classList.toggle('rempli', i < niveau);
+				c.classList.toggle('braise', i === niveau - 1);
+			});
+			jauge.classList.toggle('fremit', niveau >= 5);
+		}
+		// En attendant le Veilleur (ou s'il ne répond pas) : le niveau écrit dans le template
+		appliquer(parseInt(jauge.getAttribute('data-niveau'), 10) || 0);
+		// Puis la moyenne de tous les lieux
+		lireCourroux1740(function (niveaux) {
+			var ids = Object.keys(niveaux);
+			var m = moyenneCourroux1740(ids, niveaux);
+			if (m === null) { return; }
+			appliquer(Math.round(m * 2));
+			jauge.title = 'Courroux : ' + (Math.round(m * 10) / 10).toString().replace('.', ',') + ' sur 5';
+			var humeur = $('#accueil-1740 .courroux-humeur');
+			if (humeur) { humeur.textContent = HUMEURS_1740[Math.max(0, Math.min(5, Math.round(m)))]; }
 		});
-		if (niveau >= 5) { jauge.classList.add('fremit'); }
 	}
 
 	function initRumeurs() {
