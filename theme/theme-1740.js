@@ -1873,6 +1873,15 @@
 		if (!menu || menu.hasAttribute('data-etat-1740')) { return; }
 		menu.setAttribute('data-etat-1740', '1');
 		var formulaire = menu.form;
+
+		// Champ de la description : il n'existe que pour le premier message d'un sujet.
+		// Sans lui (réponse, citation, modification d'une réponse), pas d'Intervention ni de Moment :
+		// le menu de couleur est seulement caché, et Forumactif garde son fonctionnement normal.
+		var champDesc = formulaire ? $('input[name="topic_desc"], input[name="description"], input[name*="desc" i]', formulaire) : null;
+		if (!champDesc) {
+			menu.classList.add('etat-menu-1740', 'cache-1740');
+			return;
+		}
 		var actuel = etatDeCouleur1740(menu.value);
 		var valeurFerme = '';
 		for (var i = 0; i < menu.options.length; i++) {
@@ -1893,8 +1902,6 @@
 		var champTitre = formulaire ? $('input[name="subject"]', formulaire) : null;
 		if (champTitre) { champTitre.style.color = ''; }
 
-		// Champ de la description (où le moment est écrit)
-		var champDesc = formulaire ? $('input[name="topic_desc"], input[name="description"], input[name*="desc" i]', formulaire) : null;
 
 		// Mode du formulaire (lu dans le formulaire lui-même, pour que l'aperçu garde le bon mode)
 		var champMode = formulaire ? $('input[name="mode"]', formulaire) : null;
