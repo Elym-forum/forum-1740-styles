@@ -29,6 +29,7 @@
 		if (attr('data-duree-rumeur')) { CONFIG.dureeRumeur = parseFloat(attr('data-duree-rumeur')); }
 		if (attr('data-nb-ecrits')) { CONFIG.nbDerniersEcrits = parseInt(attr('data-nb-ecrits'), 10); }
 		if (attr('data-vignette-defaut')) { CONFIG.vignetteParDefaut = attr('data-vignette-defaut'); }
+		if (attr('data-veilleur')) { CONFIG.urlVeilleur = attr('data-veilleur'); }
 
 		var chapitres = Array.prototype.slice.call(el.querySelectorAll('[data-chapitre]'));
 		if (chapitres.length) {
@@ -1029,6 +1030,123 @@
 
 
 	/* ------------------------------------------------------------------
+	   Jauges de courroux des lieux (lues dans la feuille du Veilleur)
+	   - chaque forum : moyenne de ses lieux (lui-même et ses sous-forums)
+	   - chaque catégorie : moyenne de tous ses lieux, sous le titre
+	   - page d'un forum : sous le titre, avant la description
+	   Un niveau de lieu (0 à 5) remplit deux cases sur dix, comme la
+	   jauge de l'accueil. Les niveaux sont gardés 10 minutes par onglet.
+	   ------------------------------------------------------------------ */
+	var URL_VEILLEUR_1740 = 'https://script.google.com/macros/s/AKfycbwuVFxD4laXJYMER58C8VThaA467bh9wqC_HMr8k9_XiHGEljJTVeY-6WomSCNYaYQQ_Q/exec';   // adresse /exec du Veilleur
+	var JAUGES_CACHEES_1740 = [];   // numéros de forums dont la jauge n'est jamais affichée
+
+	function lireCourroux1740(rappel) {
+		var url = CONFIG.urlVeilleur || URL_VEILLEUR_1740;
+		if (!url || !window.fetch) { return; }
+		try {
+			var garde = JSON.parse(sessionStorage.getItem('courroux-lieux-1740') || 'null');
+			if (garde && Date.now() - garde.t < 10 * 60 * 1000) { rappel(garde.niveaux); return; }
+		} catch (e) { /* stockage indisponible */ }
+		fetch(url + (url.indexOf('?') === -1 ? '?' : '&') + 'action=courroux')
+			.then(function (r) { return r.json(); })
+			.then(function (d) {
+				if (!d || !d.ok || !d.lieux) { return; }
+				var niveaux = {};
+				d.lieux.forEach(function (l) { niveaux[l.id] = Number(l.niveau) || 0; });
+				try { sessionStorage.setItem('courroux-lieux-1740', JSON.stringify({ t: Date.now(), niveaux: niveaux })); } catch (e) { /* rien */ }
+				rappel(niveaux);
+			})
+			.catch(function () { /* le Veilleur ne répond pas : pas de jauge */ });
+	}
+
+	function moyenneCourroux1740(ids, niveaux) {
+		var vus = {};
+		var valeurs = [];
+		ids.forEach(function (id) {
+			id = String(id);
+			if (vus[id] || JAUGES_CACHEES_1740.indexOf(parseInt(id, 10)) !== -1) { return; }
+			vus[id] = true;
+			if (Object.prototype.hasOwnProperty.call(niveaux, id)) { valeurs.push(niveaux[id]); }
+		});
+		if (!valeurs.length) { return null; }
+		return valeurs.reduce(function (a, b) { return a + b; }, 0) / valeurs.length;
+	}
+
+	function jaugeCourroux1740(moyenne, grande) {
+		var j = document.createElement('div');
+		j.className = 'jauge-lieu-1740' + (grande ? ' grande' : '');
+		var cases = Math.max(0, Math.min(10, Math.round(moyenne * 2)));
+		var texte = 'Courroux : ' + (Math.round(moyenne * 10) / 10).toString().replace('.', ',') + ' sur 5';
+		j.setAttribute('role', 'img');
+		j.setAttribute('aria-label', texte);
+		j.title = texte;
+		for (var i = 0; i < 10; i++) {
+			var c = document.createElement('span');
+			if (i < cases) { c.className = 'rempli'; }
+			if (i === cases - 1) { c.className += ' braise'; }
+			j.appendChild(c);
+		}
+		if (cases >= 6) { j.classList.add('fremit'); }
+		return j;
+	}
+
+	// Numéros d'un forum et de ses sous-forums (liens de la rangée)
+	function idsDuForum1740(li) {
+		var ids = [];
+		if (li.getAttribute('data-forum')) { ids.push(li.getAttribute('data-forum')); }
+		$$('.forum-sous a, .forum-moderateurs a', li).forEach(function (a) {
+			var m = /\/f(\d+)-/.exec(a.getAttribute('href') || '');
+			if (m) { ids.push(m[1]); }
+		});
+		return ids;
+	}
+
+	function initJaugesCourroux() {
+		if (!$('.chapitre-1740') && !$('.forum-tete-1740')) { return; }
+		lireCourroux1740(function (niveaux) {
+			// 1. Chaque forum : jauge alignée avec son titre
+			$$('.forum-1740').forEach(function (li) {
+				if ($('.jauge-lieu-1740', li)) { return; }
+				var titre = $('.forum-titre', li);
+				var m = moyenneCourroux1740(idsDuForum1740(li), niveaux);
+				if (!titre || m === null) { return; }
+				var ligne = document.createElement('div');
+				ligne.className = 'forum-ligne-titre-1740';
+				titre.parentNode.insertBefore(ligne, titre);
+				ligne.appendChild(titre);
+				ligne.appendChild(jaugeCourroux1740(m, false));
+			});
+
+			// 2. Chaque catégorie de l'index : sous le titre et son ornement
+			$$('.chapitre-1740').forEach(function (ch) {
+				if (ch.classList.contains('chapitre-simple-1740')) { return; }
+				var tete = $('.chapitre-tete', ch);
+				if (!tete || $('.jauge-lieu-1740', tete)) { return; }
+				var ids = [];
+				$$('.forum-1740', ch).forEach(function (li) { ids = ids.concat(idsDuForum1740(li)); });
+				var m = moyenneCourroux1740(ids, niveaux);
+				if (m === null) { return; }
+				tete.appendChild(jaugeCourroux1740(m, true));
+			});
+
+			// 3. Page d'un forum : sous le titre et son ornement, avant la description
+			var teteForum = $('.forum-tete-1740');
+			var idPage = (/\/f(\d+)-/.exec(location.pathname) || [])[1];
+			if (teteForum && idPage && !$('.jauge-lieu-1740.grande', teteForum)) {
+				var ids = [idPage];
+				$$('.sous-forums-1740 .forum-1740', teteForum).forEach(function (li) { ids = ids.concat(idsDuForum1740(li)); });
+				var m = moyenneCourroux1740(ids, niveaux);
+				if (m === null) { return; }
+				var jauge = jaugeCourroux1740(m, true);
+				var ornement = $('.ornement-1740', teteForum);
+				var desc = $('.forum-desc-1740', teteForum);
+				if (ornement) { ornement.parentNode.insertBefore(jauge, ornement.nextSibling); }
+				else if (desc) { desc.parentNode.insertBefore(jauge, desc); }
+			}
+		});
+	}
+
+	/* ------------------------------------------------------------------
 	   Bande des groupes (coin du feu) : rune, nom, description au survol.
 	   Les liens viennent de la légende des groupes de Forumactif ; les
 	   données peuvent être remplacées par window.GROUPES_1740.
@@ -1814,6 +1932,58 @@
 		return etat;
 	}
 
+	/* Forums où s'appliquent les règles des sujets RP, et forums des fiches */
+	var FORUMS_RP_1740 = [3, 9, 10, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+		32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48];
+	var FORUMS_FICHES_1740 = [2, 5, 6];
+	var REGLES_FICHES_1740 = {
+		aide: 'Obligatoire : le nom de ton faceclaim.',
+		erreur: 'Indique le nom de ton faceclaim avant de poster.'
+	};
+
+	// Renvoie 'rp', 'fiche' ou 'autre'
+	function genreFormulaire1740(formulaire, champDesc, menu) {
+		var champMode = $('input[name="mode"]', formulaire);
+		var mode = champMode ? champMode.value : ((/[?&]mode=([a-z]+)/.exec(location.search) || [])[1] || '');
+		var forum = parseInt((/[?&]f=(\d+)/.exec(location.search) || [])[1], 10);
+		var champForum = $('input[name="f"]', formulaire);
+		if (!forum && champForum) { forum = parseInt(champForum.value, 10); }
+		try {
+			if (forum) { sessionStorage.setItem('forum-formulaire-1740', String(forum)); }
+			else if (mode === 'newtopic') { forum = parseInt(sessionStorage.getItem('forum-formulaire-1740'), 10); }   // aperçu
+		} catch (e) { /* stockage indisponible */ }
+		if (forum) {
+			if (FORUMS_RP_1740.indexOf(forum) !== -1) { return 'rp'; }
+			if (FORUMS_FICHES_1740.indexOf(forum) !== -1) { return 'fiche'; }
+			return 'autre';
+		}
+		// Modification : l'adresse ne dit pas le forum. Un sujet RP porte un moment ou un état.
+		if (momentDe1740(champDesc.value) || etatDeCouleur1740(menu.value) !== 'ferme') { return 'rp'; }
+		return 'autre';
+	}
+
+	// Description obligatoire seule (fiches) : une aide sous le champ, l'envoi bloqué s'il est vide
+	function descriptionObligatoire1740(formulaire, champDesc, regles) {
+		var dd = champDesc.closest('dd') || champDesc.parentNode;
+		var aide = document.createElement('span');
+		aide.className = 'choix-aide-1740 desc-aide-1740';
+		aide.textContent = regles.aide;
+		var erreur = document.createElement('span');
+		erreur.className = 'choix-erreur-1740';
+		erreur.setAttribute('role', 'alert');
+		dd.appendChild(aide);
+		dd.appendChild(erreur);
+		dd.classList.add('desc-dd-1740');
+		champDesc.addEventListener('input', function () { erreur.textContent = ''; });
+		formulaire.addEventListener('submit', function (e) {
+			if (e.defaultPrevented || champDesc.value.trim()) { return; }
+			e.preventDefault();
+			erreur.textContent = regles.erreur;
+			champDesc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			champDesc.focus({ preventScroll: true });
+		});
+	}
+
 	function initEtatsSujets() {
 		// 1. En haut d'un sujet (avant tout le reste : la couleur sert à lire l'état)
 		var titreSujet = $('.post-1740') ? $('h1.page-title') : null;
@@ -1880,6 +2050,15 @@
 		var champDesc = formulaire ? $('input[name="topic_desc"], input[name="description"], input[name*="desc" i]', formulaire) : null;
 		if (!champDesc) {
 			menu.classList.add('etat-menu-1740', 'cache-1740');
+			return;
+		}
+
+		// Quel forum ? Les règles RP (Intervention, Moment, description, titre verrouillé) ne valent
+		// que dans les catégories RP ; les fiches ont seulement leur description obligatoire.
+		var genre = genreFormulaire1740(formulaire, champDesc, menu);
+		if (genre !== 'rp') {
+			menu.classList.add('etat-menu-1740', 'cache-1740');
+			if (genre === 'fiche') { descriptionObligatoire1740(formulaire, champDesc, REGLES_FICHES_1740); }
 			return;
 		}
 		var actuel = etatDeCouleur1740(menu.value);
@@ -3813,6 +3992,7 @@
 		if ($('.post-1740')) { initSujet(); }
 		initEtatsSujets();
 		if ($('.forum-tete-1740')) { initListe(); }
+		initJaugesCourroux();
 		initProgression();
 		if ($('.lettres-tete-1740')) { initLettres(); initOngletsLettres(); }
 		titresEcriture();

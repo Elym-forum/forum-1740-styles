@@ -1721,6 +1721,69 @@ body#modernbb #presences-1740 .stats > div { padding: var(--esp); gap: 2px; }
 body#modernbb #presences-1740 .venue { gap: var(--esp); }
 body#modernbb #legende-1740 { padding: var(--esp-ligne) var(--esp); }
 
+
+/* ==========================================================================
+   TERRES ET SOUS-FORUMS : sans vignette, état dans une bande foncée
+   (comme la liste des sujets), jauge de courroux alignée avec le titre
+   ========================================================================== */
+html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740 {
+	position: relative;
+	grid-template-columns: 56px minmax(0, 1fr) 230px !important;
+	padding-left: 0 !important;
+}
+html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-vignette { display: none !important; }
+html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 56px;
+	background: linear-gradient(rgba(10, 9, 7, 0.55), rgba(10, 9, 7, 0.55)), var(--img-grain);
+	border-right: 1px solid var(--ligne);
+	pointer-events: none;
+}
+html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740 > .etat-1740 {
+	position: relative;
+	justify-self: center;
+	border-radius: 50%;
+	background: radial-gradient(circle closest-side, #121110 94%, transparent 100%);
+}
+
+/* Titre du forum et sa jauge sur une même ligne */
+.forum-ligne-titre-1740 { display: flex; justify-content: space-between; align-items: center; gap: var(--esp, 16px); min-width: 0; }
+.forum-ligne-titre-1740 .forum-titre { min-width: 0; }
+
+/* Jauge de courroux d'un lieu : mêmes cases, couleurs et braise que l'accueil */
+.jauge-lieu-1740 { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; padding: 2px; width: 140px; flex: none; border: 1px solid var(--ligne); box-sizing: border-box; }
+.jauge-lieu-1740 span { height: 6px; background: rgba(58, 53, 43, 0.5); }
+.jauge-lieu-1740.grande { width: 220px; gap: 3px; padding: 3px; }
+.jauge-lieu-1740.grande span { height: 10px; }
+.jauge-lieu-1740 span.rempli:nth-child(1) { background: var(--courroux-1); }
+.jauge-lieu-1740 span.rempli:nth-child(2) { background: var(--courroux-2); }
+.jauge-lieu-1740 span.rempli:nth-child(3) { background: var(--courroux-3); }
+.jauge-lieu-1740 span.rempli:nth-child(4) { background: var(--courroux-4); }
+.jauge-lieu-1740 span.rempli:nth-child(5) { background: var(--courroux-5); }
+.jauge-lieu-1740 span.rempli:nth-child(6) { background: var(--courroux-6); }
+.jauge-lieu-1740 span.rempli:nth-child(7) { background: var(--courroux-7); }
+.jauge-lieu-1740 span.rempli:nth-child(8) { background: var(--courroux-8); }
+.jauge-lieu-1740 span.rempli:nth-child(9) { background: var(--courroux-9); }
+.jauge-lieu-1740 span.rempli:nth-child(10) { background: var(--courroux-10); }
+.jauge-lieu-1740 span.braise { animation: braise-1740 2.4s ease-in-out infinite; }
+.jauge-lieu-1740.fremit { animation: fremit-1740 5s linear infinite; }
+/* Sous le titre d'une catégorie ; sous le titre d'un forum, avant sa description */
+.chapitre-tete > .jauge-lieu-1740 { margin: 10px auto 0; }
+html body#modernbb .forum-tete-1740 .jauge-lieu-1740.grande { margin: 10px auto 4px; }
+
+@media (max-width: 760px) {
+	html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740 { grid-template-columns: 56px minmax(0, 1fr) !important; }
+	html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-dernier { grid-column: 2 / -1; }
+	.forum-ligne-titre-1740 { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.jauge-lieu-1740 span.braise, .jauge-lieu-1740.fremit { animation: none; }
+}
+
 /* ---------- sujet.css ---------- */
 /* ==========================================================================
    SUJET ET ÉCRITURE 1740 (© Elym)
