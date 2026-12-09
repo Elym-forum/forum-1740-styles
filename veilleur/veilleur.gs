@@ -1,6 +1,9 @@
 // =====================================================================
 //  LE VEILLEUR — service Apps Script de « Présages : la dernière offrande »
 //  Étape 1 : feuille, connexion, publication de test, lecture du courroux
+//  Étape 2 : lecture des sous-forums, tirage et intervention
+//  Étape 3 : types, moments selon le courroux, saisons, protecteurs,
+//            textes propres à un lieu, lieu « repousse » (à préparer avec preparerEtape3)
 // =====================================================================
 
 // ===== Réglages =====
@@ -11,25 +14,25 @@ var SUJET_TEST = 21;  // numéro d'un sujet de test où le Veilleur a le droit d
 function preparer() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  var lieux = ss.getSheetByName('Lieux') || ss.insertSheet('Lieux');
+  var lieux = onglet('Lieux', true);
   if (lieux.getLastRow() === 0) {
     lieux.getRange(1, 1, 1, 5).setValues([['ID sous-forum', 'Nom', 'Forum parent', 'Courroux (0 à 5)', 'Actif']]);
     lieux.getRange(2, 1, 1, 5).setValues([[0, 'Lieu de test', 'Test', 1, 'oui']]);
   }
 
-  var cre = ss.getSheetByName('Créatures') || ss.insertSheet('Créatures');
+  var cre = onglet('Créatures', true);
   if (cre.getLastRow() === 0) {
     cre.getRange(1, 1, 1, 4).setValues([['ID sous-forum', 'Créature', 'Poids', 'Actif']]);
   }
 
-  var ren = ss.getSheetByName('Rencontres') || ss.insertSheet('Rencontres');
+  var ren = onglet('Rencontres', true);
   if (ren.getLastRow() === 0) {
     ren.getRange(1, 1, 1, 9).setValues([[
       'Date', 'ID sujet', 'ID sous-forum', 'Lieu', 'Créature', 'Type', 'Issue', 'Courroux avant', 'Courroux après'
     ]]);
   }
 
-  var reg = ss.getSheetByName('Réglages') || ss.insertSheet('Réglages');
+  var reg = onglet('Réglages', true);
   if (reg.getLastRow() === 0) {
     reg.getRange(1, 1, 1, 3).setValues([['Clé', 'Valeur', 'Explication']]);
     reg.getRange(2, 1, 4, 3).setValues([
@@ -39,6 +42,29 @@ function preparer() {
       ['NIVEAU_MAX', 5, 'Niveau de courroux le plus haut']
     ]);
   }
+}
+
+// ===== Trouver un onglet =====
+// Tolère les majuscules, les accents et les espaces en trop (« Creatures », « lieux  »…).
+// creer = true : crée l'onglet s'il n'existe pas. Sinon, arrête avec un message clair.
+function onglet(nom, creer) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var exact = ss.getSheetByName(nom);
+  if (exact) {
+    return exact;
+  }
+  var cle = simplifier(nom).replace(/\s+/g, '');
+  var feuilles = ss.getSheets();
+  for (var i = 0; i < feuilles.length; i++) {
+    if (simplifier(feuilles[i].getName()).replace(/\s+/g, '') === cle) {
+      return feuilles[i];
+    }
+  }
+  if (creer) {
+    return ss.insertSheet(nom);
+  }
+  throw new Error('Onglet « ' + nom + ' » introuvable. Onglets présents : ' +
+    feuilles.map(function (f) { return '« ' + f.getName() + ' »'; }).join(', '));
 }
 
 // ===== Outils de vérification (à lancer depuis l'éditeur) =====
@@ -74,7 +100,7 @@ function reponse(obj) {
 }
 
 function lireLieux() {
-  var feuille = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Lieux');
+  var feuille = onglet('Lieux');
   var lignes = feuille.getDataRange().getValues();
   var lieux = [];
   for (var i = 1; i < lignes.length; i++) {
@@ -85,7 +111,8 @@ function lireLieux() {
         id: id,
         nom: String(lignes[i][1]).trim(),
         parent: String(lignes[i][2]).trim(),
-        niveau: Math.max(0, Math.min(5, parseInt(lignes[i][3], 10) || 0))
+        niveau: Math.max(0, Math.min(5, parseInt(lignes[i][3], 10) || 0)),
+        special: String(lignes[i][5] === undefined ? '' : lignes[i][5]).trim().toLowerCase()
       });
     }
   }
@@ -95,7 +122,11 @@ function lireLieux() {
 // Adresse /exec?action=courroux : renvoie les niveaux de tous les lieux actifs
 function doGet(e) {
   if (e && e.parameter && e.parameter.action === 'courroux') {
-    return reponse({ ok: true, lieux: lireLieux() });
+    // La colonne Spécial reste secrète : elle n'est pas envoyée au forum
+    var publics = lireLieux().map(function (l) {
+      return { id: l.id, nom: l.nom, parent: l.parent, niveau: l.niveau };
+    });
+    return reponse({ ok: true, lieux: publics });
   }
   return reponse({ ok: false, erreur: 'Action inconnue.' });
 }
@@ -212,7 +243,9 @@ function resoudre(adresse, parDefaut) {
 }
 
 function decoderEntites(s) {
-  return String(s).replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  return String(s).replace(/&middot;/g, '·').replace(/&eacute;/g, 'é')
+    .replace(/&#(\d+);/g, function (m, n) { return n === '39' || n === '039' ? m : String.fromCharCode(parseInt(n, 10)); })
+    .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
 function attribut(balise, nom) {
@@ -337,7 +370,7 @@ var SIMULATION = true;  // true = le Veilleur décide mais NE POSTE PAS (tout es
 function preparerEtape2() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  var txt = ss.getSheetByName('Textes') || ss.insertSheet('Textes');
+  var txt = onglet('Textes', true);
   if (txt.getLastRow() === 0) {
     txt.getRange(1, 1, 1, 4).setValues([['Type', 'Créature', 'Texte', 'Actif']]);
     txt.getRange(2, 1, 3, 4).setValues([
@@ -355,7 +388,7 @@ function preparerEtape2() {
 }
 
 function ajouterReglage(cle, valeur, explication) {
-  var f = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Réglages');
+  var f = onglet('Réglages');
   var lignes = f.getDataRange().getValues();
   for (var i = 1; i < lignes.length; i++) {
     if (String(lignes[i][0]).trim() === cle) {
@@ -367,7 +400,7 @@ function ajouterReglage(cle, valeur, explication) {
 
 // ===== Lecture de la feuille =====
 function lireReglages() {
-  var lignes = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Réglages').getDataRange().getValues();
+  var lignes = onglet('Réglages').getDataRange().getValues();
   var r = {};
   for (var i = 1; i < lignes.length; i++) {
     var cle = String(lignes[i][0]).trim();
@@ -378,45 +411,137 @@ function lireReglages() {
   return r;
 }
 
+// Met un mot en minuscules sans accents : « Crépuscule » → « crepuscule », « Höst » → « host »
+function simplifier(s) {
+  return String(s === undefined || s === null ? '' : s).trim().toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+// « Crépuscule, Nuit » → ['crepuscule', 'nuit'] (vide = aucune contrainte)
+function listeMots(cellule) {
+  return String(cellule === undefined || cellule === null ? '' : cellule).split(',')
+    .map(simplifier).filter(function (m) { return m; });
+}
+
+function oui(v) {
+  return simplifier(v) === 'oui';
+}
+
+// Colonnes de l'onglet Créatures :
+// A ID sous-forum · B Créature · C Poids · D Actif · E Type · F Moments · G Moment fixe · H Saisons · I Protecteur
 function lireCreatures(idLieu) {
-  var lignes = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Créatures').getDataRange().getValues();
+  var lignes = onglet('Créatures').getDataRange().getValues();
   var liste = [];
   for (var i = 1; i < lignes.length; i++) {
     var actif = String(lignes[i][3]).trim().toLowerCase() !== 'non';
     if (parseInt(lignes[i][0], 10) === idLieu && String(lignes[i][1]).trim() && actif) {
-      liste.push({ nom: String(lignes[i][1]).trim(), poids: Math.max(1, Number(lignes[i][2]) || 1) });
+      liste.push({
+        nom: String(lignes[i][1]).trim(),
+        poids: Math.max(1, Number(lignes[i][2]) || 1),
+        type: simplifier(lignes[i][4]) || 'rencontre',   // rencontre · apparition · presage · quete
+        moments: listeMots(lignes[i][5]),
+        fixe: oui(lignes[i][6]),
+        saisons: listeMots(lignes[i][7]),
+        protecteur: String(lignes[i][8] === undefined ? '' : lignes[i][8]).trim()
+      });
     }
   }
   return liste;
 }
 
-function lireTextes(type, creature) {
-  var lignes = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Textes').getDataRange().getValues();
-  var propres = [];
-  var generaux = [];
+// La cellule Lieu d'un texte accepte le numéro du sous-forum (40) ou son nom (Anse des noyés)
+function lieuCorrespond(cellule, lieu) {
+  var v = String(cellule === undefined || cellule === null ? '' : cellule).trim();
+  if (!v) {
+    return true;
+  }
+  if (/^\d+$/.test(v)) {
+    return parseInt(v, 10) === lieu.id;
+  }
+  return simplifier(v) === simplifier(lieu.nom);
+}
+
+// Colonnes de l'onglet Textes : A Type · B Créature · C Texte · D Actif · E Lieu
+// Ordre de préférence : créature + lieu › créature seule › lieu seul › texte général
+function lireTextes(type, creature, lieu) {
+  var lignes = onglet('Textes').getDataRange().getValues();
+  var meilleurs = [];
+  var meilleurRang = -1;
   for (var i = 1; i < lignes.length; i++) {
     var actif = String(lignes[i][3]).trim().toLowerCase() !== 'non';
-    if (!actif || String(lignes[i][0]).trim().toLowerCase() !== type) {
+    if (!actif || simplifier(lignes[i][0]) !== simplifier(type)) {
       continue;
     }
     var pour = String(lignes[i][1]).trim();
     var texte = String(lignes[i][2]).trim();
+    var ou = String(lignes[i][4] === undefined ? '' : lignes[i][4]).trim();
     if (!texte) {
       continue;
     }
-    if (pour && creature && pour === creature) {
-      propres.push(texte);
-    } else if (!pour) {
-      generaux.push(texte);
+    if (pour && pour !== creature) {
+      continue;   // texte d'une autre créature
+    }
+    if (ou && !(lieu && lieuCorrespond(ou, lieu))) {
+      continue;   // texte d'un autre lieu
+    }
+    var rang = (pour ? 2 : 0) + (ou ? 1 : 0);
+    if (rang > meilleurRang) {
+      meilleurRang = rang;
+      meilleurs = [];
+    }
+    if (rang === meilleurRang) {
+      meilleurs.push(texte);
     }
   }
-  // Un texte propre à la créature est toujours préféré à un texte général
-  return propres.length ? propres : generaux;
+  return meilleurs;
+}
+
+// ===== Moment de la journée et saison =====
+var MOMENTS = ['aube', 'jour', 'crepuscule', 'nuit'];
+
+// Le moment est écrit au début de la description du sujet : « Nuit · Une lanterne dans la neige »
+function momentDepuisDescription(texte) {
+  var m = /^(aube|jour|crepuscule|nuit)\s*(?:[·•:|\-–—]|$)/.exec(simplifier(texte));
+  return m ? m[1] : '';
+}
+
+// Réglage SAISON : Vinter, Vår, Sommar ou Höst (vide = les saisons ne sont pas vérifiées)
+function saisonActuelle(reglages) {
+  return simplifier(reglages.SAISON);
+}
+
+// Garde les créatures possibles à ce moment, dans ce lieu, cette saison, et ajuste leur poids.
+//   Sans moment indiqué dans la feuille : possible à toute heure.
+//   Moment fixe : seulement à son moment, quel que soit le courroux.
+//   Courroux 0–1 : seulement à son moment habituel.
+//   Courroux 2–3 : à toute heure, deux fois plus probable à son moment habituel.
+//   Courroux 4–5 : à toute heure, le moment ne compte plus.
+// Un sujet sans moment indiqué compte comme « hors du moment habituel ».
+function creaturesPossibles(liste, moment, niveau, saison) {
+  var possibles = [];
+  liste.forEach(function (c) {
+    if (saison && c.saisons.length && c.saisons.indexOf(saison) === -1) {
+      return;
+    }
+    var poids = c.poids;
+    if (c.moments.length) {
+      var bon = !!moment && c.moments.indexOf(moment) !== -1;
+      if (c.fixe || niveau <= 1) {
+        if (!bon) {
+          return;
+        }
+      } else if (niveau <= 3 && bon) {
+        poids = poids * 2;
+      }
+    }
+    possibles.push({ nom: c.nom, poids: poids, type: c.type, protecteur: c.protecteur });
+  });
+  return possibles;
 }
 
 // Historique des interventions publiées, lu une seule fois par passage : { idSujet: { nb, derniere } }
 function lireHistorique() {
-  var lignes = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Rencontres').getDataRange().getValues();
+  var lignes = onglet('Rencontres').getDataRange().getValues();
   var h = {};
   for (var i = 1; i < lignes.length; i++) {
     var id = parseInt(lignes[i][1], 10);
@@ -458,11 +583,13 @@ function lireSousForum(idForum, jar) {
     var nb = /class="sujet-nb-1740 posts">\s*(\d+)/.exec(bloc);
     var date = /class="dernier-date-1740">([\s\S]*?)<\/span>/.exec(bloc);
     var auteur = /class="dernier-auteur-1740">([\s\S]*?)<span class="dernier-date-1740"/.exec(bloc);
+    var description = desc ? decoderEntites(texteBrut(desc[1])) : '';
     sujets.push({
       id: parseInt(t[1], 10),
       titre: decoderEntites(texteBrut(t[2])),
       etat: etatDepuisCouleur(t[2]),
-      description: desc ? decoderEntites(texteBrut(desc[1])) : '',
+      description: description,
+      moment: momentDepuisDescription(description),
       reponses: nb ? parseInt(nb[1], 10) : 0,
       dateDernier: date ? decoderEntites(texteBrut(date[1])) : '',
       auteurDernier: auteur ? decoderEntites(texteBrut(auteur[1])) : ''
@@ -534,9 +661,23 @@ function nombre(v, defaut) {
   return pourcent ? n / 100 : n;
 }
 
+// Sujet actif seulement (date du dernier message : « Aujourd'hui », « Hier »…)
+function estActif(sujet, reglages) {
+  var actifs = String(reglages.JOURS_ACTIVITE || 'Aujourd\'hui,Hier').split(',');
+  return actifs.some(function (mot) { return mot.trim() && sujet.dateDernier.indexOf(mot.trim()) !== -1; });
+}
+
+function dernierEstVeilleur(sujet, pseudoVeilleur) {
+  return !!sujet.auteurDernier && sujet.auteurDernier.indexOf(pseudoVeilleur) !== -1;
+}
+
 // Décide si le Veilleur intervient dans un sujet, et comment.
-// Renvoie toujours un objet : { type, creature, texte } s'il intervient, sinon { raison }.
+// Renvoie toujours un objet : { type, creature, protecteur, texte } s'il intervient, sinon { raison }.
+// lieu.creatures doit avoir été lu avant (lireCreatures), une seule fois par lieu.
 function deciderIntervention(sujet, lieu, reglages, pseudoVeilleur, historique) {
+  if (lieu.special === 'repousse') {
+    return deciderRepousse(sujet, lieu, reglages, pseudoVeilleur, historique);
+  }
   if (sujet.etat === 'ferme') {
     return { raison: 'sujet fermé' };
   }
@@ -547,13 +688,10 @@ function deciderIntervention(sujet, lieu, reglages, pseudoVeilleur, historique) 
     return { raison: 'déjà visité (' + deja.nb + ' intervention' + (deja.nb > 1 ? 's' : '') + ')' };
   }
   // Le dernier message est déjà le sien : il attend qu'on lui réponde
-  if (sujet.auteurDernier && sujet.auteurDernier.indexOf(pseudoVeilleur) !== -1) {
+  if (dernierEstVeilleur(sujet, pseudoVeilleur)) {
     return { raison: 'dernier message du Veilleur' };
   }
-  // Sujet actif seulement (date du dernier message : « Aujourd'hui », « Hier »…)
-  var actifs = String(reglages.JOURS_ACTIVITE || 'Aujourd\'hui,Hier').split(',');
-  var estActif = actifs.some(function (mot) { return mot.trim() && sujet.dateDernier.indexOf(mot.trim()) !== -1; });
-  if (!estActif) {
+  if (!estActif(sujet, reglages)) {
     return { raison: 'sujet inactif' };
   }
   // Délai minimum depuis la dernière intervention dans ce sujet
@@ -567,26 +705,65 @@ function deciderIntervention(sujet, lieu, reglages, pseudoVeilleur, historique) 
   if (Math.random() >= chance) {
     return { raison: 'tirage raté (chance ' + Math.round(chance * 100) + ' %)' };
   }
-  // Rencontre ou présage
-  var type = 'présage';
-  var creature = '';
+
+  var possibles = creaturesPossibles(lieu.creatures || [], sujet.moment, lieu.niveau, saisonActuelle(reglages));
+  var choix = null;
+
+  // Sujet ouvert : une part des interventions sont des rencontres (ou le début d'une quête)
   if (sujet.etat === 'ouvert' && Math.random() < nombre(reglages.PART_RENCONTRE, 0)) {
-    var creatures = lireCreatures(lieu.id);
-    if (creatures.length) {
-      type = 'rencontre';
-      creature = choisirPondere(creatures).nom;
+    var rencontres = possibles.filter(function (c) { return c.type === 'rencontre' || c.type === 'quete'; });
+    if (rencontres.length) {
+      choix = choisirPondere(rencontres);
     }
   }
-  var textes = lireTextes(type, creature);
+  // Sinon, un signe : présage ou apparition d'une créature du lieu, ou un présage général
+  if (!choix) {
+    var signes = possibles.filter(function (c) { return c.type === 'presage' || c.type === 'apparition'; });
+    signes.push({ nom: '', poids: Math.max(0, nombre(reglages.POIDS_PRESAGE_GENERAL, 1)), type: 'presage', protecteur: '' });
+    signes = signes.filter(function (c) { return c.poids > 0; });
+    if (!signes.length) {
+      return { raison: 'aucun signe possible' };
+    }
+    choix = choisirPondere(signes);
+  }
+
+  var noms = { rencontre: 'rencontre', quete: 'quête', presage: 'présage', apparition: 'apparition' };
+  var textes = lireTextes(choix.type, choix.nom, lieu);
+  if (!textes.length && choix.type === 'quete') {
+    textes = lireTextes('rencontre', choix.nom, lieu);   // une quête peut commencer par un texte de rencontre
+  }
   if (!textes.length) {
-    return { raison: 'aucun texte de type « ' + type + ' »' };
+    return { raison: 'aucun texte de type « ' + noms[choix.type] + ' »' + (choix.nom ? ' pour ' + choix.nom : '') };
   }
   return {
-    type: type,
-    creature: creature,
-    texte: auHasard(textes).replace(/\{creature\}/g, creature),
+    type: noms[choix.type] || choix.type,
+    creature: choix.nom,
+    protecteur: choix.protecteur,
+    texte: auHasard(textes).replace(/\{creature\}/g, choix.nom),
     chance: chance
   };
+}
+
+// Lieu « repousse » (l'Île centrale) : chaque nouveau sujet reçoit une intervention qui fait rebrousser chemin.
+// Pas de tirage, pas de délai : une seule fois par sujet, dès qu'il est actif.
+function deciderRepousse(sujet, lieu, reglages, pseudoVeilleur, historique) {
+  if (sujet.etat === 'ferme' && !oui(reglages.REPOUSSE_SUJETS_FERMES)) {
+    return { raison: 'sujet fermé' };
+  }
+  if ((historique[sujet.id] || { nb: 0 }).nb > 0) {
+    return { raison: 'déjà repoussé' };
+  }
+  if (dernierEstVeilleur(sujet, pseudoVeilleur)) {
+    return { raison: 'dernier message du Veilleur' };
+  }
+  if (!estActif(sujet, reglages)) {
+    return { raison: 'sujet inactif' };
+  }
+  var textes = lireTextes('repousse', '', lieu);
+  if (!textes.length) {
+    return { raison: 'aucun texte de type « repousse »' };
+  }
+  return { type: 'repousse', creature: '', protecteur: '', texte: auHasard(textes), chance: 1 };
 }
 
 // Vérifie sur le forum que le dernier message du sujet est bien celui du Veilleur
@@ -610,8 +787,9 @@ function passage() {
   try {
     var reglages = lireReglages();
     var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
-    var journal = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Rencontres');
+    var journal = onglet('Rencontres');
     Logger.log('Réglages lus : ' + JSON.stringify(reglages));
+    Logger.log('Saison : ' + (reglages.SAISON || '(non vérifiée)') + (SIMULATION ? ' · SIMULATION' : ''));
     var jar = {};
     connecterVeilleur(jar);
 
@@ -621,10 +799,12 @@ function passage() {
 
     lireLieux().forEach(function (lieu) {
       var sujets = lireSousForum(lieu.id, jar);
-      Logger.log(lieu.nom + ' (courroux ' + lieu.niveau + ') : ' + sujets.length + ' sujet(s)');
+      lieu.creatures = lireCreatures(lieu.id);
+      Logger.log(lieu.nom + ' (courroux ' + lieu.niveau + (lieu.special ? ', ' + lieu.special : '') + ') : ' +
+        sujets.length + ' sujet(s)');
       sujets.forEach(function (s) {
         var d = deciderIntervention(s, lieu, reglages, pseudo, historique);
-        Logger.log('  · ' + s.id + ' « ' + s.titre + ' » [' + s.etat + ', ' + s.dateDernier + ', ' +
+        Logger.log('  · ' + s.id + ' « ' + s.titre + ' » [' + s.etat + ', ' + (s.moment || 'moment ?') + ', ' + s.dateDernier + ', ' +
           s.auteurDernier + '] → ' + (d.type ? d.type + (d.creature ? ' : ' + d.creature : '') : 'rien (' + d.raison + ')'));
         if (!d.type) {
           return;
@@ -643,11 +823,86 @@ function passage() {
         Logger.log('    ' + (ok ? 'publié' : 'REFUSÉ par le forum (rien n\'a été inscrit comme publié)'));
         journal.appendRow([
           new Date(), s.id, lieu.id, lieu.nom, d.creature, d.type,
-          ok ? 'posté' : 'refusé', lieu.niveau, lieu.niveau
+          ok ? 'posté' : 'refusé', lieu.niveau, lieu.niveau, d.protecteur || '', s.moment || ''
         ]);
       });
     });
   } finally {
     verrou.releaseLock();
   }
+}
+// =====================================================================
+//  LE VEILLEUR — Étape 3 : nouvelles colonnes et réglages
+// =====================================================================
+
+// ===== Préparation (à exécuter une fois, ne touche à rien de ce qui existe) =====
+function preparerEtape3() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // Lieux : colonne Spécial
+  var lieux = onglet('Lieux');
+  if (!String(lieux.getRange(1, 6).getValue()).trim()) {
+    lieux.getRange(1, 6).setValue('Spécial');
+  }
+
+  // Textes : colonne Lieu, et quelques textes d'exemple pour les nouveaux types
+  var txt = onglet('Textes');
+  if (!String(txt.getRange(1, 5).getValue()).trim()) {
+    txt.getRange(1, 5).setValue('Lieu (ID ou nom, vide = partout)');
+  }
+  var types = txt.getDataRange().getValues().map(function (l) { return simplifier(l[0]); });
+  if (types.indexOf('apparition') === -1) {
+    txt.appendRow(['apparition', 'Âme en peine',
+      'Une silhouette se tient près de la fenêtre, si pâle qu\'on voit la neige à travers. Quand on cligne des yeux, il ne reste qu\'un peu de buée sur la vitre.',
+      'oui', '']);
+    txt.appendRow(['apparition', 'Âme en peine',
+      'Quelqu\'un soupire juste derrière vous. Il n\'y a personne, seulement une odeur de cendre froide.',
+      'oui', '']);
+  }
+  if (types.indexOf('repousse') === -1) {
+    txt.appendRow(['repousse', '',
+      'La brume se lève d\'un coup au milieu de l\'eau. Quand elle retombe, vous êtes de nouveau sur la rive d\'où vous êtes partis, et personne ne se souvient d\'avoir fait demi-tour.',
+      'oui', 39]);
+    txt.appendRow(['repousse', '',
+      'Plus vous avancez vers l\'île, plus elle s\'éloigne. Au bout d\'une heure, vous reconnaissez la rive derrière vous. Quelqu\'un a laissé des traces de mains mouillées sur votre manche.',
+      'oui', 39]);
+  }
+
+  // Rencontres : protecteur de la créature et moment du sujet
+  var ren = onglet('Rencontres');
+  if (!String(ren.getRange(1, 10).getValue()).trim()) {
+    ren.getRange(1, 10, 1, 2).setValues([['Protecteur', 'Moment']]);
+  }
+
+  // Nouveaux réglages
+  ajouterReglage('SAISON', 'Vinter', 'Saison en cours : Vinter, Vår, Sommar ou Höst (vide = les saisons ne sont pas vérifiées)');
+  ajouterReglage('POIDS_PRESAGE_GENERAL', 1, 'Poids d\'un présage général face aux présages et apparitions propres au lieu (0 = jamais)');
+  ajouterReglage('REPOUSSE_SUJETS_FERMES', 'oui', 'Le lieu « repousse » agit aussi dans les sujets fermés (oui / non)');
+}
+
+// ===== Aperçu : qui peut apparaître où, à quel moment (rien n'est posté, aucune connexion) =====
+function apercuTirage() {
+  var reglages = lireReglages();
+  var saison = saisonActuelle(reglages);
+  Logger.log('Saison : ' + (reglages.SAISON || '(non vérifiée)'));
+  lireLieux().forEach(function (lieu) {
+    var liste = lireCreatures(lieu.id);
+    if (lieu.special === 'repousse') {
+      Logger.log(lieu.nom + ' : repousse chaque nouveau sujet');
+      return;
+    }
+    if (!liste.length) {
+      Logger.log(lieu.nom + ' : aucune créature (présages généraux seulement)');
+      return;
+    }
+    Logger.log(lieu.nom + ' (courroux ' + lieu.niveau + ')');
+    [''].concat(MOMENTS).forEach(function (moment) {
+      var possibles = creaturesPossibles(liste, moment, lieu.niveau, saison);
+      var total = possibles.reduce(function (t, c) { return t + c.poids; }, 0);
+      var detail = possibles.map(function (c) {
+        return c.nom + ' ' + Math.round(c.poids / total * 100) + ' %';
+      }).join(', ');
+      Logger.log('   ' + (moment || 'sans moment') + ' : ' + (detail || '—'));
+    });
+  });
 }

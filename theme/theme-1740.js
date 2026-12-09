@@ -1705,6 +1705,73 @@
 		}
 	};
 
+	/* Moments de la journée : écrits au début de la description du sujet
+	   (« Nuit · Une lanterne dans la neige »), lus par le Veilleur.
+	   Sur le forum, le préfixe est remplacé par une icône. */
+	var MOMENTS_1740 = [
+		{ cle: 'aube', nom: 'Aube',
+			dessin: '<path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 10V4.5"></path><path d="M9.5 7L12 4.5 14.5 7"></path><path d="M4.5 14l1.5.8M19.5 14l-1.5.8"></path>' },
+		{ cle: 'jour', nom: 'Jour',
+			dessin: '<circle cx="12" cy="12" r="4"></circle><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"></path>' },
+		{ cle: 'crepuscule', nom: 'Crépuscule',
+			dessin: '<path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 4.5V10"></path><path d="M9.5 7.5L12 10l2.5-2.5"></path><path d="M4.5 14l1.5.8M19.5 14l-1.5.8"></path>' },
+		{ cle: 'nuit', nom: 'Nuit',
+			dessin: '<path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1z"></path>' }
+	];
+	var RE_MOMENT_1740 = /^\s*(aube|jour|cr[ée]puscule|nuit)\s*(?:[·•:|\-–—]\s*|$)/i;
+	var PREFIXE_MAX_1740 = 'Crépuscule · '.length;
+
+	function sansAccent1740(t) {
+		return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+	}
+
+	// Renvoie { moment, reste } si le texte commence par un moment, sinon null
+	function momentDe1740(texte) {
+		var m = RE_MOMENT_1740.exec(texte || '');
+		if (!m) { return null; }
+		var cle = sansAccent1740(m[1]);
+		for (var i = 0; i < MOMENTS_1740.length; i++) {
+			if (MOMENTS_1740[i].cle === cle) {
+				return { moment: MOMENTS_1740[i], reste: texte.slice(m[0].length) };
+			}
+		}
+		return null;
+	}
+
+	function svgMoment1740(moment) {
+		return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + moment.dessin + '</svg>';
+	}
+
+	function iconeMoment1740(moment) {
+		var span = document.createElement('span');
+		span.className = 'moment-1740 moment-' + moment.cle;
+		span.setAttribute('role', 'img');
+		span.setAttribute('aria-label', moment.nom);
+		span.title = moment.nom;
+		span.innerHTML = svgMoment1740(moment);
+		return span;
+	}
+
+	// Remplace le préfixe « Nuit · » d'une description par son icône. Renvoie le moment trouvé.
+	function remplacerMoment1740(el, avecNom) {
+		if (!el || el.hasAttribute('data-moment-1740')) { return null; }
+		el.setAttribute('data-moment-1740', '');
+		var r = momentDe1740(el.textContent);
+		if (!r) { return null; }
+		el.setAttribute('data-moment-1740', r.moment.cle);
+		el.textContent = r.reste;
+		var ic = iconeMoment1740(r.moment);
+		if (avecNom) {
+			ic.removeAttribute('role');
+			ic.removeAttribute('aria-label');
+			ic.insertAdjacentHTML('beforeend', '<span>' + r.moment.nom + '</span>');
+			ic.classList.add('avec-nom-1740');
+		}
+		el.insertBefore(ic, el.firstChild);
+		if (!r.reste.trim()) { el.classList.add('moment-seul-1740'); }
+		return r.moment;
+	}
+
 	function couleurHex1740(c) {
 		c = String(c || '').trim().toLowerCase();
 		var rgb = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/.exec(c);
@@ -1761,6 +1828,26 @@
 				m.insertAdjacentHTML('beforeend', '<span>' + (etatSujet === 'ouvert' ? 'Ouvert aux rencontres' : 'Présages seulement') + '</span>');
 				titreSujet.parentNode.insertBefore(m, titreSujet.nextSibling);
 			}
+			// Moment : cherché dans la description affichée sous le titre, s'il y en a une
+			var suivant = titreSujet.nextElementSibling;
+			for (var n = 0; suivant && n < 4; n++, suivant = suivant.nextElementSibling) {
+				if (suivant.children.length || !momentDe1740(suivant.textContent)) { continue; }
+				var momentSujet = momentDe1740(suivant.textContent).moment;
+				remplacerMoment1740(suivant, false);
+				var marqueMoment = iconeMoment1740(momentSujet);
+				marqueMoment.classList.add('avec-nom-1740');
+				marqueMoment.removeAttribute('role');
+				marqueMoment.removeAttribute('aria-label');
+				marqueMoment.insertAdjacentHTML('beforeend', '<span>' + momentSujet.nom + '</span>');
+				var marqueEtat = titreSujet.parentNode.querySelector('.marque-etat-1740.avec-nom-1740');
+				if (marqueEtat) {
+					marqueEtat.appendChild(marqueMoment);
+					marqueEtat.classList.add('a-moment-1740');
+				} else {
+					titreSujet.parentNode.insertBefore(marqueMoment, titreSujet.nextSibling);
+				}
+				break;
+			}
 		}
 
 		// 2. Listes de sujets : marque à gauche du titre
@@ -1772,16 +1859,20 @@
 			lien.parentNode.classList.add('a-marque-1740');
 		});
 
+		// 2 bis. Descriptions : le préfixe « Nuit · » devient une icône seule
+		$$('.topic-description').forEach(function (d) { remplacerMoment1740(d, false); });
+
 		// 3. Ailleurs (derniers écrits, widgets) : on retire seulement la couleur des titres de sujets
 		$$('a[href*="/t"]').forEach(function (a) {
 			if (a.classList.contains('topictitle') || !/\/t\d+-/.test(a.getAttribute('href') || '')) { return; }
 			if ($('span[style*="color"]:not(.usr_grp_clr)', a)) { retirerCouleurTitre1740(a); }
 		});
 
-		// 4. Formulaire : le menu de couleur devient le choix de l'état
+		// 4. Formulaire : boutons « Intervention » et « Moment », tous deux obligatoires
 		var menu = $('select[name="topic_color"]');
 		if (!menu || menu.hasAttribute('data-etat-1740')) { return; }
 		menu.setAttribute('data-etat-1740', '1');
+		var formulaire = menu.form;
 		var actuel = etatDeCouleur1740(menu.value);
 		var valeurFerme = '';
 		for (var i = 0; i < menu.options.length; i++) {
@@ -1798,29 +1889,46 @@
 		});
 		menu.removeAttribute('onchange');   // le menu ne colore plus le champ du titre
 		menu.removeAttribute('style');
-		menu.classList.add('etat-menu-1740');
-		menu.setAttribute('aria-label', 'État du sujet');
-		var champTitre = menu.form ? $('input[name="subject"]', menu.form) : null;
+		menu.classList.add('etat-menu-1740', 'cache-1740');   // caché : les boutons le remplacent
+		var champTitre = formulaire ? $('input[name="subject"]', formulaire) : null;
+		if (champTitre) { champTitre.style.color = ''; }
 
-		// Une rangée à part, « Intervention », sous le titre du sujet (même forme que les autres rangées)
+		// Champ de la description (où le moment est écrit)
+		var champDesc = formulaire ? $('input[name="topic_desc"], input[name="description"], input[name*="desc" i]', formulaire) : null;
+
+		// Nouveau sujet : rien n'est choisi d'avance. Modification ou aperçu : l'état actuel est gardé.
+		var nouveauSujet = /mode=newtopic/.test(location.href);
+		var etatChoisi = nouveauSujet ? '' : actuel;
+		var momentChoisi = null;
+		if (champDesc) {
+			var lu = momentDe1740(champDesc.value);
+			if (lu) {
+				momentChoisi = lu.moment;
+				champDesc.value = lu.reste;
+			}
+			if (champDesc.maxLength > PREFIXE_MAX_1740) {
+				champDesc.maxLength = champDesc.maxLength - PREFIXE_MAX_1740;   // place gardée pour le moment
+			}
+		}
+
+		// Fabrique une rangée (même forme que les autres rangées du formulaire), placée après « apres »
 		var rangTitre = menu.closest('dl');
-		var bloc = document.createElement('span');
-		bloc.className = 'etat-choix-1740';
-		var aide = document.createElement('span');
-		aide.className = 'etat-aide-1740';
-		aide.setAttribute('aria-live', 'polite');
-		if (rangTitre) {
+		function rangee(nom, apres) {
+			var bloc = document.createElement('div');
+			bloc.className = 'choix-bloc-1740';
+			if (!rangTitre) {
+				menu.parentNode.insertBefore(bloc, menu);
+				return bloc;
+			}
 			var rang = document.createElement('dl');
-			rang.className = rangTitre.className + ' etat-rang-1740';
+			rang.className = rangTitre.className + ' choix-rang-1740';
 			var dtTitre = $('dt', rangTitre);
 			var dt = document.createElement('dt');
 			if (dtTitre) { dt.className = dtTitre.className; }
 			var etiq = document.createElement('label');
 			var etiqTitre = dtTitre ? $('label', dtTitre) : null;
 			if (etiqTitre) { etiq.className = etiqTitre.className; }
-			menu.id = menu.id || 'etat-menu-1740';
-			etiq.setAttribute('for', menu.id);
-			etiq.textContent = 'Intervention';
+			etiq.textContent = nom;
 			dt.appendChild(etiq);
 			var dd = document.createElement('dd');
 			var ddTitre = $('dd', rangTitre);
@@ -1828,24 +1936,148 @@
 			dd.appendChild(bloc);
 			rang.appendChild(dt);
 			rang.appendChild(dd);
-			rangTitre.parentNode.insertBefore(rang, rangTitre.nextSibling);
-		} else {
-			menu.parentNode.insertBefore(bloc, menu);
+			apres.parentNode.insertBefore(rang, apres.nextSibling);
+			return bloc;
 		}
-		bloc.appendChild(menu);
-		bloc.appendChild(aide);
-		function majEtat() {
-			var etat = menu.options[menu.selectedIndex].getAttribute('data-etat');
-			var vieille = $('.marque-etat-1740', bloc);
-			if (vieille) { bloc.removeChild(vieille); }
-			var mq = marqueEtat1740(etat);
+
+		function groupe(bloc, nom, choix, aideTexte) {
+			var boutons = document.createElement('div');
+			boutons.className = 'choix-1740';
+			boutons.setAttribute('role', 'radiogroup');
+			boutons.setAttribute('aria-label', nom);
+			var aide = document.createElement('span');
+			aide.className = 'choix-aide-1740';
+			aide.setAttribute('aria-live', 'polite');
+			aide.textContent = aideTexte || '';
+			var erreur = document.createElement('span');
+			erreur.className = 'choix-erreur-1740';
+			erreur.setAttribute('role', 'alert');
+			choix.forEach(function (c) {
+				var b = document.createElement('button');
+				b.type = 'button';
+				b.setAttribute('role', 'radio');
+				b.setAttribute('aria-checked', 'false');
+				b.setAttribute('data-cle', c.cle);
+				b.appendChild(c.icone);
+				b.insertAdjacentHTML('beforeend', '<span>' + c.nom + '</span>');
+				boutons.appendChild(b);
+			});
+			bloc.appendChild(boutons);
+			bloc.appendChild(aide);
+			bloc.appendChild(erreur);
+			return {
+				boutons: boutons, aide: aide, erreur: erreur,
+				marquer: function (cle) {
+					$$('button', boutons).forEach(function (b) {
+						b.setAttribute('aria-checked', b.getAttribute('data-cle') === cle ? 'true' : 'false');
+					});
+					erreur.textContent = '';
+				}
+			};
+		}
+
+		// Rangée « Intervention »
+		var blocEtat = rangee('Intervention', rangTitre);
+		blocEtat.appendChild(menu);
+		var gEtat = groupe(blocEtat, 'Intervention', ['ferme', 'presages', 'ouvert'].map(function (cle) {
+			var mq = marqueEtat1740(cle);
+			mq.removeAttribute('role');
+			mq.removeAttribute('aria-label');
+			mq.removeAttribute('title');
 			mq.setAttribute('aria-hidden', 'true');
-			bloc.insertBefore(mq, menu);
-			aide.textContent = ETATS_SUJET_1740[etat].aide;
-			if (champTitre) { champTitre.style.color = ''; }
+			return { cle: cle, nom: ETATS_SUJET_1740[cle].nom, icone: mq };
+		}), 'Le Veilleur viendra-t-il ? Choisis avant de poster.');
+		function choisirEtat(cle) {
+			etatChoisi = cle;
+			for (var j = 0; j < menu.options.length; j++) {
+				if (menu.options[j].getAttribute('data-etat') === cle) { menu.selectedIndex = j; }
+			}
+			gEtat.marquer(cle);
+			gEtat.aide.textContent = ETATS_SUJET_1740[cle].aide;
 		}
-		menu.addEventListener('change', majEtat);
-		majEtat();
+		gEtat.boutons.addEventListener('click', function (e) {
+			var b = e.target.closest('button');
+			if (b) { choisirEtat(b.getAttribute('data-cle')); }
+		});
+		if (etatChoisi) { choisirEtat(etatChoisi); }
+
+		// Rangée « Moment » (seulement si le formulaire a une description où l'écrire)
+		var gMoment = null;
+		if (champDesc) {
+			var blocMoment = rangee('Moment', blocEtat.closest('dl') || rangTitre);
+			gMoment = groupe(blocMoment, 'Moment', MOMENTS_1740.map(function (m) {
+				var ic = iconeMoment1740(m);
+				ic.removeAttribute('role');
+				ic.removeAttribute('aria-label');
+				ic.removeAttribute('title');
+				ic.setAttribute('aria-hidden', 'true');
+				return { cle: m.cle, nom: m.nom, icone: ic };
+			}), 'Certaines créatures ne sortent qu’à leur heure… tant que le lieu reste calme.');
+			gMoment.boutons.addEventListener('click', function (e) {
+				var b = e.target.closest('button');
+				if (!b) { return; }
+				MOMENTS_1740.forEach(function (m) { if (m.cle === b.getAttribute('data-cle')) { momentChoisi = m; } });
+				gMoment.marquer(momentChoisi.cle);
+			});
+			if (momentChoisi) { gMoment.marquer(momentChoisi.cle); }
+		}
+
+		// Description obligatoire : participants et avertissements
+		var erreurDesc = null;
+		if (champDesc) {
+			var ddDesc = champDesc.closest('dd') || champDesc.parentNode;
+			var aideDesc = document.createElement('span');
+			aideDesc.className = 'choix-aide-1740 desc-aide-1740';
+			aideDesc.textContent = 'Obligatoire : les participants et les avertissements (TW). Ex. : Anna, Erik · TW noyade';
+			erreurDesc = document.createElement('span');
+			erreurDesc.className = 'choix-erreur-1740';
+			erreurDesc.setAttribute('role', 'alert');
+			ddDesc.appendChild(aideDesc);
+			ddDesc.appendChild(erreurDesc);
+			ddDesc.classList.add('desc-dd-1740');
+			champDesc.addEventListener('input', function () { erreurDesc.textContent = ''; });
+		}
+
+		// Envoi : bloqué tant qu'il manque un choix ; sinon le moment est écrit devant la description
+		if (formulaire) {
+			formulaire.addEventListener('submit', function (e) {
+				if (e.defaultPrevented) { return; }   // Forumactif a déjà refusé l'envoi (message vide…)
+				var premier = null;
+				if (!etatChoisi) {
+					gEtat.erreur.textContent = 'Choisis une intervention avant de poster.';
+					premier = gEtat.boutons;
+				}
+				if (gMoment && !momentChoisi) {
+					gMoment.erreur.textContent = 'Choisis un moment avant de poster.';
+					premier = premier || gMoment.boutons;
+				}
+				if (champDesc && !champDesc.value.replace(RE_MOMENT_1740, '').trim()) {
+					erreurDesc.textContent = 'Indique les participants et les avertissements avant de poster.';
+					premier = premier || champDesc;
+				}
+				if (premier) {
+					e.preventDefault();
+					premier.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					var b1 = premier.matches('input') ? premier : $('button', premier);
+					if (b1) { b1.focus({ preventScroll: true }); }
+					return;
+				}
+				if (champDesc && momentChoisi) {
+					var reste = champDesc.value;
+					var deja = momentDe1740(reste);
+					if (deja) { reste = deja.reste; }
+					champDesc.removeAttribute('maxlength');
+					champDesc.value = momentChoisi.nom + ' · ' + reste.trim();
+					// Si l'envoi est refusé ensuite, le champ redevient lisible
+					setTimeout(function () {
+						if (document.body.contains(champDesc)) {
+							var r = momentDe1740(champDesc.value);
+							if (r) { champDesc.value = r.reste; }
+						}
+					}, 1500);
+				}
+			});
+		}
 	}
 
 	/* ------------------------------------------------------------------
