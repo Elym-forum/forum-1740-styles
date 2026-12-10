@@ -1,0 +1,104 @@
+<!-- Profil 1740 (© Elym) : le JS du thème (initVoirProfil) range les champs dans les onglets. -->
+<div class="vp-1740" id="vp-1740" data-membre="{CUR_USER_ID}">
+	<header class="cadre-orne vp-tete-1740">
+		<span class="vp-sur-1740" hidden></span>
+		<div class="vp-nom-ligne-1740">
+			<span class="vp-pastille-1740" role="img" aria-label="En ligne" hidden></span>
+			<h1 class="vp-nom-1740">{USERNAME}</h1>
+		</div>
+		<div class="vp-groupes-1740"></div>
+		<svg class="ornement-1740" viewBox="0 0 220 14" width="220" height="14" aria-hidden="true"><path class="filet" d="M0 7 H96 M124 7 H220"></path><path class="losange" d="M110 1 L116 7 L110 13 L104 7 Z"></path><circle class="point" cx="100" cy="7" r="1.4"></circle><circle class="point" cx="120" cy="7" r="1.4"></circle></svg>
+		<p class="vp-citation-1740" hidden>
+			<span class="vp-gm-1740" aria-hidden="true"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M7 3 L3 7 L7 11 M13 3 L9 7 L13 11"></path></svg></span>
+			<span class="vp-cit-texte-1740"></span>
+			<span class="vp-gm-1740" aria-hidden="true"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M3 3 L7 7 L3 11 M9 3 L13 7 L9 11"></path></svg></span>
+		</p>
+	</header>
+
+	<article class="cadre-orne vp-cadre-1740">
+		<div class="vp-grille-1740">
+			<aside class="vp-fiche-1740">
+				<div class="vp-portrait-bloc-1740">
+					<div class="vp-portrait-cadre-1740">
+						<div class="vp-portrait-1740">{AVATAR_IMG}<div class="vp-brume-1740" aria-hidden="true"></div></div>
+					</div>
+					<div class="cartouche-fond-1740"><div class="vp-cartouche-1740">{POSTER_RANK}</div></div>
+				</div>
+				<div class="vp-visuel-1740" hidden></div>
+				<p class="vp-credits-1740" hidden><span class="vp-credits-titre-1740">Crédits</span><span class="vp-credits-texte-1740"></span></p>
+				<dl class="vp-registre-1740">
+					<div class="vp-messages-1740" hidden><dt>Messages</dt><span class="vp-points-1740" aria-hidden="true"></span><dd></dd></div>
+				</dl>
+				<div class="vp-contacts-1740"></div>
+				<!-- BEGIN switch_follow_member -->
+				<div class="vp-suivre-1740">
+					<button onclick="doFollowAction(this);" data-id="{CUR_USER_ID}" class="followBtn {C_CLASS} ion-android-notifications{C_ICLASS} button1">{CUR_FOLLOW_TEXT}</button>
+				</div>
+				<!-- END switch_follow_member -->
+			</aside>
+
+			<div class="vp-droite-1740">
+				<div class="vp-onglets-1740" role="tablist" aria-label="Profil">
+					<button type="button" role="tab" class="vp-onglet-1740" aria-controls="vp-p-perso-1740" aria-selected="true">Personnage</button>
+					<button type="button" role="tab" class="vp-onglet-1740" aria-controls="vp-p-pactes-1740" aria-selected="false" hidden>Pactes et esprits</button>
+					<button type="button" role="tab" class="vp-onglet-1740" aria-controls="vp-p-inventaire-1740" aria-selected="false" hidden>Inventaire</button>
+					<button type="button" role="tab" class="vp-onglet-1740" aria-controls="vp-p-hrp-1740" aria-selected="false">HRP</button>
+				</div>
+				<div class="vp-panneau-1740" role="tabpanel" id="vp-p-perso-1740"></div>
+				<div class="vp-panneau-1740" role="tabpanel" id="vp-p-pactes-1740" hidden></div>
+				<div class="vp-panneau-1740" role="tabpanel" id="vp-p-inventaire-1740" hidden></div>
+				<div class="vp-panneau-1740" role="tabpanel" id="vp-p-hrp-1740" hidden></div>
+			</div>
+		</div>
+
+		<!-- BEGIN switch_auth_user -->
+		<div class="vp-staff-1740"><span class="vp-staff-titre-1740">Staff</span>{ADMINISTRATE_USER}{BAN_USER}</div>
+		<!-- END switch_auth_user -->
+		<form action="{S_PROFILE_ACTION}" method="post" name="post" class="vp-commentaire-1740">
+			<!-- BEGIN switch_admin_user_comment_active -->
+			<span class="vp-staff-titre-1740">Note du staff <i>visible des modérateurs et administrateurs seulement</i></span>
+			<textarea class="inputbox" name="admin_user_comment_text" rows="5" cols="30">{ADMIN_USER_COMMENT}</textarea>
+			<input type="hidden" value="update_admin_user_comment" name="mode" />
+			<input type="hidden" value="{USER_ID}" name="userid" />
+			<input type="submit" class="button2" name="user_comment_maj" value="{L_UPDATE}" />
+			<!-- END switch_admin_user_comment_active -->
+		</form>
+	</article>
+
+	<!-- Données d'origine, lues par le JS puis laissées cachées -->
+	<div class="vp-source-1740" hidden>
+		<span class="vp-src-visite-1740">{LAST_VISIT_TIME}</span>
+		<!-- BEGIN switch_show_status -->
+		<span class="vp-src-statut-1740">{USER_ONLINE}</span>
+		<!-- END switch_show_status -->
+		<!-- BEGIN switch_groups_list -->
+		<div class="vp-src-groupes-1740">
+			<!-- BEGIN group_details -->
+			<a href="{switch_groups_list.group_details.U_GROUP}">{switch_groups_list.group_details.L_GROUP_NAME}</a>
+			<!-- END group_details -->
+		</div>
+		<!-- END switch_groups_list -->
+		<!-- BEGIN profile_field -->
+		<dl id="field_id{profile_field.ID}" class="vp-src-champ-1740"><dt>{profile_field.LABEL}</dt><dd>{profile_field.CONTENT}<!-- BEGIN profil_type_user_posts --><!-- END profil_type_user_posts --></dd></dl>
+		<!-- END profile_field -->
+		<!-- BEGIN contact_field -->
+		<dl id="field_id{contact_field.ID}" class="vp-src-contact-1740"><dt>{contact_field.LABEL}</dt><dd>{contact_field.CONTENT}</dd></dl>
+		<!-- END contact_field -->
+	</div>
+</div>
+
+<!-- BEGIN switch_rpg -->
+<h1 class="page-title">{L_VIEWING_RPG}</h1>
+<div class="panel bg1">
+	<p style="text-align: center;">{RPG_IMAGE}</p>
+	<hr />
+	<!-- BEGIN rpg_fields_left -->
+	<div class="column1"><dl class="details"><dt>{switch_rpg.rpg_fields_left.F_NAME} :</dt><dd>{switch_rpg.rpg_fields_left.F_VALUE_NEW}</dd></dl></div>
+	<!-- END rpg_fields_left -->
+	<!-- BEGIN rpg_fields -->
+	<div class="column2"><dl class="details"><dt>{switch_rpg.rpg_fields.F_NAME} :</dt><dd>{switch_rpg.rpg_fields.F_VALUE_NEW}</dd></dl></div>
+	<!-- END rpg_fields -->
+	<div class="clear"></div>
+	<fieldset class="submit-buttons">{U_ADMIN_RPG_NEW}</fieldset>
+</div>
+<!-- END switch_rpg -->

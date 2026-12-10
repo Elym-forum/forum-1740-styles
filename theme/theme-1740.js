@@ -713,6 +713,8 @@
 				prochainCorbeau = setTimeout(croasser, 12000 + Math.random() * 10000);
 			}
 		});
+		// Pour couper l'ambiance quand une autre musique démarre (playlist d'un profil)
+		window.couperAmbiance1740 = function () { if (enMarche) { bouton.click(); } };
 	}
 
 	/* ------------------------------------------------------------------
@@ -2357,6 +2359,312 @@
 			+ '<h1 class="page-title">Mon profil</h1>'
 			+ '<svg class="ornement-1740" viewBox="0 0 220 14" width="220" height="14" aria-hidden="true"><path class="filet" d="M0 7 H96 M124 7 H220"></path><path class="losange" d="M110 1 L116 7 L110 13 L104 7 Z"></path><circle class="point" cx="100" cy="7" r="1.4"></circle><circle class="point" cx="120" cy="7" r="1.4"></circle></svg>';
 		onglets.parentNode.insertBefore(tete, onglets);
+	}
+
+	/* ------------------------------------------------------------------
+	   Voir le profil (template profile_view_body)
+	   Les champs Forumactif sont lus dans .vp-source-1740 par leur nom,
+	   puis rangés : citation, visuel, crédits, onglets Identité et Liens.
+	   Un champ vide (ou « - ») n'apparaît pas.
+	   ------------------------------------------------------------------ */
+	function cleChamp1740(t) {
+		return String(t || '').replace(/\*/g, '').replace(/:\s*$/, '').trim().toLowerCase()
+			.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+	}
+
+	// Contenu d'un champ en texte brut, lignes conservées, adresses des liens et images gardées entières
+	function texteChamp1740(dd, adresses) {
+		var source = $('.field_uneditable', dd) || dd;
+		var copie = source.cloneNode(true);
+		$$('.field_editable, script', copie).forEach(function (x) { x.remove(); });
+		$$('a[href]', copie).forEach(function (a) {
+			var href = a.getAttribute('href');
+			var txt = a.textContent.trim();
+			// Forumactif raccourcit les longues adresses : on reprend l'adresse complète
+			a.replaceWith(document.createTextNode(adresses || /^https?:\/\//.test(txt) || /\.\.\.|…/.test(txt) ? href : txt));
+		});
+		$$('img[src]', copie).forEach(function (im) { im.replaceWith(document.createTextNode(im.getAttribute('src'))); });
+		$$('br', copie).forEach(function (br) { br.replaceWith(document.createTextNode('\n')); });
+		$$('p, div', copie).forEach(function (b) { b.appendChild(document.createTextNode('\n')); });
+		var t = copie.textContent.replace(/ /g, ' ').replace(/\r/g, '');
+		t = t.split('\n').map(function (l) { return l.trim(); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+		return t === '-' ? '' : t;
+	}
+
+	function lignes1740(t) {
+		return String(t || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+	}
+
+	function adresseSure1740(u) {
+		u = String(u || '').trim();
+		return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
+	}
+
+	function initVoirProfil() {
+		var vp = $('#vp-1740');
+		if (!vp || vp.hasAttribute('data-pret')) { return; }
+		vp.setAttribute('data-pret', '');
+		var source = $('.vp-source-1740', vp);
+
+		// Champs du profil, par nom simplifié (texte, et texte avec les adresses des liens)
+		var champs = {};
+		var adresses = {};
+		$$('.vp-src-champ-1740', source).forEach(function (dl) {
+			var dt = $('dt', dl);
+			var dd = $('dd', dl);
+			if (dt && dd) {
+				champs[cleChamp1740(dt.textContent)] = texteChamp1740(dd);
+				adresses[cleChamp1740(dt.textContent)] = texteChamp1740(dd, true);
+			}
+		});
+		function champ(nom) { return champs[cleChamp1740(nom)] || ''; }
+		function adresse(nom) { return adresses[cleChamp1740(nom)] || ''; }
+		function champCommencant(debut) {
+			var k = cleChamp1740(debut);
+			for (var c in champs) { if (c.indexOf(k) === 0 && champs[c]) { return champs[c]; } }
+			return '';
+		}
+
+		// 1. En-tête : en ligne, groupes, citation
+		var statut = $('.vp-src-statut-1740', source);
+		if (statut && /en ligne|online/i.test(statut.textContent)) { $('.vp-pastille-1740', vp).hidden = false; }
+		var zoneGroupes = $('.vp-groupes-1740', vp);
+		$$('.vp-src-groupes-1740 a', source).forEach(function (a) {
+			var nom = a.textContent.trim();
+			var g = null;
+			GROUPES_1740.forEach(function (x) { if (normaliserNom1740(x.nom) === normaliserNom1740(nom)) { g = x; } });
+			var lien = document.createElement('a');
+			lien.href = a.getAttribute('href');
+			lien.className = 'vp-groupe-1740';
+			if (g) {
+				lien.style.color = g.couleur;
+				lien.title = g.entite ? 'Pacte avec ' + g.entite : 'Sans pacte';
+				lien.innerHTML = '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="' + g.rune + '"></path></svg>';
+			}
+			lien.appendChild(document.createTextNode(g ? g.nom : nom));
+			zoneGroupes.appendChild(lien);
+		});
+		var citation = champ('Citation').replace(/^[«"“\s]+|[»"”\s]+$/g, '');
+		if (citation) {
+			$('.vp-cit-texte-1740', vp).textContent = citation;
+			$('.vp-citation-1740', vp).hidden = false;
+		}
+
+		// 2. Fiche de gauche : visuel, crédits, messages, contacts
+		var visuel = adresseSure1740((adresse('Visuel').match(/https?:\/\/\S+/) || [''])[0]);
+		if (visuel) {
+			var bv = $('.vp-visuel-1740', vp);
+			bv.innerHTML = '<img src="' + echapper(visuel) + '" alt="" loading="lazy">';
+			bv.hidden = false;
+		}
+		var credits = lignes1740(champ('Crédits'));
+		if (credits.length) {
+			$('.vp-credits-texte-1740', vp).innerHTML = credits.map(echapper).join('<br>');
+			$('.vp-credits-1740', vp).hidden = false;
+		}
+		var nb = (champ('Messages').match(/\d[\d\s.,]*/) || [''])[0].replace(/[\s.,]/g, '');
+		if (nb) {
+			var lm = $('.vp-messages-1740', vp);
+			$('dd', lm).textContent = nb;
+			lm.hidden = false;
+		}
+		var contacts = $('.vp-contacts-1740', vp);
+		var ICONES = {
+			lettre: '<rect x="3" y="6" width="18" height="12"></rect><path d="M3 6l9 7 9-7"></path>',
+			fiche: '<rect x="5" y="3" width="14" height="18"></rect><path d="M8 3v18M11 8h5M11 11h5M11 14h3"></path>',
+			modifier: '<path d="M4 20l1-4L16 5l3 3L8 19z"></path><path d="M14 7l3 3"></path>'
+		};
+		function contact(nom, href, icone) {
+			if (!href) { return; }
+			var a = document.createElement('a');
+			a.className = 'vp-icone-1740';
+			a.href = href;
+			a.setAttribute('aria-label', nom);
+			a.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">' + ICONES[icone] + '</svg><span class="vp-bulle-1740">' + echapper(nom) + '</span>';
+			contacts.appendChild(a);
+		}
+		$$('.vp-src-contact-1740', source).forEach(function (dl) {
+			var nom = cleChamp1740(($('dt', dl) || {}).textContent);
+			var a = $('dd a[href]', dl);
+			if (!a) { return; }
+			if (/message prive|^mp$/.test(nom)) { contact('Écrire une lettre', a.getAttribute('href'), 'lettre'); }
+			else if (/fiche/.test(nom)) { contact('Fiche de personnage', a.getAttribute('href'), 'fiche'); }
+		});
+		var monId = window._userdata && String(_userdata.user_id);
+		if (monId && monId === vp.getAttribute('data-membre')) { contact('Modifier mon profil', '/profile?mode=editprofile', 'modifier'); }
+		if (!contacts.children.length) { contacts.remove(); }
+
+		// Boîte à double cadre ; vide = rien
+		function bloc(titre, corps, plein) {
+			if (!corps) { return ''; }
+			return '<section class="vp-bloc-1740"><span class="vp-coins-1740" aria-hidden="true"></span>'
+				+ '<h2 class="vp-bloc-tete-1740">' + titre + '</h2>'
+				+ '<div class="vp-bloc-corps-1740' + (plein ? ' plein' : '') + '">' + corps + '</div></section>';
+		}
+		function lignesDl(liste) {
+			var html = liste.filter(function (x) { return x[1]; }).map(function (x) {
+				return '<div class="vp-ligne-1740"><dt>' + x[0] + '</dt><dd>' + echapper(x[1]) + '</dd></div>';
+			}).join('');
+			return html ? '<dl class="vp-lignes-1740">' + html + '</dl>' : '';
+		}
+
+		// 3. Onglet Personnage
+		var age = champ('Âge');
+		var perso = bloc('Le personnage', lignesDl([
+			['Faceclaim', champ('Faceclaim')],
+			['Genre', champ('Genre')],
+			['Âge', age ? (/^\d+$/.test(age) ? age + ' ans' : age) : ''],
+			['Occupation', champ('Occupation')],
+			['Demeure', champ('Demeure')]
+		]));
+		var recherches = lignes1740(champCommencant('Recherches'));
+		perso += bloc('Recherches de liens et RP', recherches.length ? '<div class="vp-defile-1740 vp-trois-recherches-1740">'
+			+ recherches.map(function (r) { return '<div class="vp-recherche-1740">' + echapper(r) + '</div>'; }).join('') + '</div>' : '', true);
+		var liens = lignes1740(champ('Liens'));
+		perso += bloc('Liens', liens.length ? '<div class="vp-defile-1740 vp-trois-liens-1740">' + liens.map(function (l) {
+			var image = '';
+			var m = /^(https?:\/\/\S+)\s*(.*)$/i.exec(l);
+			if (m) { image = adresseSure1740(m[1]); l = m[2]; }
+			var coupe = l.indexOf('/');
+			var nom = (coupe === -1 ? l : l.slice(0, coupe)).trim();
+			var desc = coupe === -1 ? '' : l.slice(coupe + 1).trim();
+			return '<div class="vp-lien-1740"><span class="vp-lien-ico-1740">' + (image ? '<img src="' + echapper(image) + '" alt="" loading="lazy">' : '<i aria-hidden="true"></i>') + '</span>'
+				+ '<span><b>' + echapper(nom || '—') + '</b>' + (desc ? ' <em>— ' + echapper(desc) + '</em>' : '') + '</span></div>';
+		}).join('') + '</div>' : '', true);
+		var playlist = adresseSure1740((adresse('Playlist').match(/https?:\/\/\S+/) || [''])[0]);
+		var youtube = playlist && /youtu\.?be/i.test(playlist);
+		if (youtube) {
+			perso += bloc('Playlist', '<div class="vp-lecteur-1740">'
+				+ '<span class="vp-pochette-1740"><img alt="" hidden></span>'
+				+ '<span class="vp-lecteur-texte-1740"><span class="vp-piste-1740">Playlist</span><span class="vp-num-1740"></span></span>'
+				+ '<span class="vp-commandes-1740">'
+				+ '<button type="button" class="vp-icone-1740 vp-prec-1740" aria-label="Piste précédente" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7M8 5v14"></path></svg></button>'
+				+ '<button type="button" class="vp-icone-1740 vp-lire-1740" aria-label="Lecture"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z"></path></svg></button>'
+				+ '<button type="button" class="vp-icone-1740 vp-suiv-1740" aria-label="Piste suivante" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7M16 5v14"></path></svg></button>'
+				+ '</span></div>'
+				+ '<div class="vp-fenetre-1740" hidden><div class="vp-ecran-1740"><div id="vp-yt-1740"></div></div>'
+				+ '<p>La fenêtre YouTube s’ouvre seulement pendant l’écoute, et se replie à la pause.</p></div>');
+		} else if (playlist) {
+			perso += bloc('Playlist', '<a class="vp-ecouter-1740" href="' + echapper(playlist) + '" target="_blank" rel="noopener">Écouter la playlist</a>', true);
+		}
+		var pPerso = $('#vp-p-perso-1740', vp);
+		pPerso.innerHTML = perso || '<p class="vp-vide-1740">Ce personnage n’a pas encore rempli son profil.</p>';
+		if (youtube) { lecteurYoutube1740(pPerso, playlist); }
+
+		// 4. Onglet HRP
+		var visite = $('.vp-src-visite-1740', source);
+		var hrp = bloc('Sur le forum', lignesDl([
+			['Arrivée', champ('Date d inscription')],
+			['Dernière visite', visite ? visite.textContent.trim() : ''],
+			['Conséquences', champ('Conséquences')]
+		]));
+		var prefs = lignes1740(champ('Préférences RP'));
+		hrp += bloc('Préférences RP', prefs.length ? '<div class="vp-prefs-1740">' + prefs.map(function (p) {
+			var non = p.charAt(0) === '!';
+			return '<span class="vp-pref-1740' + (non ? ' non" title="Ne souhaite pas jouer' : '') + '">' + echapper(non ? p.slice(1).trim() : p) + '</span>';
+		}).join('') + '</div>' : '', true);
+		var divers = lignes1740(champ('Divers'));
+		hrp += bloc('Divers', divers.length ? '<div class="vp-notes-1740">' + divers.map(function (d) { return '<p>' + echapper(d) + '</p>'; }).join('') + '</div>' : '', true);
+		$('#vp-p-hrp-1740', vp).innerHTML = hrp;
+
+		// 5. Onglets (un onglet caché reste caché ; flèches du clavier)
+		var onglets = $$('.vp-onglet-1740', vp);
+		function visibles() { return onglets.filter(function (o) { return !o.hidden; }); }
+		function choisir(o) {
+			onglets.forEach(function (x) {
+				var actif = x === o;
+				x.setAttribute('aria-selected', actif ? 'true' : 'false');
+				x.tabIndex = actif ? 0 : -1;
+				var p = document.getElementById(x.getAttribute('aria-controls'));
+				if (p) { p.hidden = !actif; }
+			});
+		}
+		onglets.forEach(function (o) {
+			o.addEventListener('click', function () { choisir(o); });
+			o.addEventListener('keydown', function (e) {
+				if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') { return; }
+				var v = visibles();
+				var i = v.indexOf(o);
+				var n = v[(i + (e.key === 'ArrowRight' ? 1 : v.length - 1)) % v.length];
+				n.focus();
+				choisir(n);
+			});
+		});
+		choisir(onglets[0]);
+	}
+
+	// Lecteur YouTube : rangée compacte avec pochette ternie ; la fenêtre YouTube (200 × 200,
+	// minimum exigé par YouTube) se déplie pendant l'écoute et se replie à la pause.
+	// Rien ne joue sans clic ; l'ambiance de la bannière se coupe quand la playlist démarre.
+	function lecteurYoutube1740(zone, url) {
+		var liste = (/[?&]list=([\w-]+)/.exec(url) || [])[1] || '';
+		var video = (/[?&]v=([\w-]{6,})/.exec(url) || /youtu\.be\/([\w-]{6,})/.exec(url) || /\/(?:embed|shorts)\/([\w-]{6,})/.exec(url) || [])[1] || '';
+		if (!liste && !video) { return; }
+		var lire = $('.vp-lire-1740', zone);
+		var prec = $('.vp-prec-1740', zone);
+		var suiv = $('.vp-suiv-1740', zone);
+		var piste = $('.vp-piste-1740', zone);
+		var num = $('.vp-num-1740', zone);
+		var fenetre = $('.vp-fenetre-1740', zone);
+		var pochette = $('.vp-pochette-1740', zone);
+		var image = $('img', pochette);
+		if (liste) { prec.hidden = false; suiv.hidden = false; }
+		function couverture(id) {
+			if (!id) { return; }
+			image.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+			image.hidden = false;
+		}
+		couverture(video);
+		var lecteur = null;
+		function icone(joue) {
+			$('path', lire).setAttribute('d', joue ? 'M8 5v14M16 5v14' : 'M8 5l11 7-11 7z');
+			lire.setAttribute('aria-label', joue ? 'Pause' : 'Lecture');
+			pochette.classList.toggle('joue', joue);
+		}
+		function infos() {
+			if (!lecteur || !lecteur.getVideoData) { return; }
+			var d = lecteur.getVideoData();
+			if (d && d.title) { piste.textContent = d.title; }
+			if (d && d.video_id) { couverture(d.video_id); }
+			var tout = lecteur.getPlaylist && lecteur.getPlaylist();
+			if (tout && tout.length) { num.textContent = 'Piste ' + (lecteur.getPlaylistIndex() + 1) + ' sur ' + tout.length; }
+		}
+		function creer() {
+			var vars = { controls: 0, rel: 0, playsinline: 1, origin: location.origin };
+			if (liste) { vars.listType = 'playlist'; vars.list = liste; }
+			lecteur = new YT.Player('vp-yt-1740', {
+				width: 200, height: 200, videoId: video || undefined, playerVars: vars,
+				events: {
+					onReady: infos,
+					onStateChange: function (e) {
+						var joue = e.data === YT.PlayerState.PLAYING;
+						var tampon = e.data === YT.PlayerState.BUFFERING;
+						icone(joue);
+						infos();
+						if (joue || tampon) { fenetre.hidden = false; }
+						if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) { fenetre.hidden = true; }
+						if (joue && window.couperAmbiance1740) { window.couperAmbiance1740(); }
+					}
+				}
+			});
+		}
+		if (window.YT && window.YT.Player) { creer(); }
+		else {
+			var avant = window.onYouTubeIframeAPIReady;
+			window.onYouTubeIframeAPIReady = function () { if (avant) { avant(); } creer(); };
+			if (!$('script[src*="youtube.com/iframe_api"]')) {
+				var sc = document.createElement('script');
+				sc.src = 'https://www.youtube.com/iframe_api';
+				document.head.appendChild(sc);
+			}
+		}
+		lire.addEventListener('click', function () {
+			if (!lecteur || !lecteur.getPlayerState) { return; }
+			if (lecteur.getPlayerState() === YT.PlayerState.PLAYING) { lecteur.pauseVideo(); }
+			else { fenetre.hidden = false; lecteur.playVideo(); }
+		});
+		prec.addEventListener('click', function () { if (lecteur && lecteur.previousVideo) { lecteur.previousVideo(); } });
+		suiv.addEventListener('click', function () { if (lecteur && lecteur.nextVideo) { lecteur.nextVideo(); } });
 	}
 
 	/* ---------- Sujets surveillés : icônes du thème et préfixes ---------- */
@@ -4010,6 +4318,7 @@
 		initEtatsSujets();
 		if ($('.forum-tete-1740')) { initListe(); }
 		initJaugesCourroux();
+		initVoirProfil();
 		initProgression();
 		if ($('.lettres-tete-1740')) { initLettres(); initOngletsLettres(); }
 		titresEcriture();
