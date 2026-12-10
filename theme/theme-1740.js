@@ -2591,6 +2591,141 @@
 			});
 		});
 		choisir(onglets[0]);
+
+		// 6. Pactes et esprits, Inventaire (feuille du Veilleur)
+		profilFeuille1740(vp, bloc);
+	}
+
+	/* Icônes taillées des objets (colonne Icône de l'onglet Objets) */
+	var ICONES_OBJETS_1740 = {
+		pain: 'M4 16l2-5 4-2h4l4 2 2 5z M9 11l-1 3 M13 10l-1 4 M17 12l-1 2',
+		bol: 'M3 11h18l-2 6H5z M8 21h8 M10 17v4 M14 17v4 M9 8l1-2 M13 8l1-3',
+		cruche: 'M8 20V9l2-3h4l2 3v11z M16 10l3 1v4l-3 1 M10 6V4h4v2',
+		sac: 'M6 20l1-10h10l1 10z M9 10l-1-4h8l-1 4 M9 6l3-2 3 2',
+		chope: 'M5 6h10v14H5z M15 9h3v7h-3 M5 9h10 M8 12v5 M12 12v5',
+		flasque: 'M9 3h6v3l3 4v10H6V10l3-4z M6 13h12',
+		tabac: 'M5 17L17 5l2 2L7 19z M9 13l2 2 M12 10l2 2 M15 7l2 2',
+		viande: 'M5 14l4-8 7-1 3 5-3 7-8 1z M16 17l3 3 M18 16l2 2',
+		chandelle: 'M9 9h6v11H9z M12 9V6 M12 6l-2-2 2-1 2 1z M7 20h10',
+		piece: 'M9 4h6l4 4v6l-4 4H9l-4-4V8z M12 8v6 M9 11h6',
+		sel: 'M5 20l7-12 7 12z M9 16h1 M13 17h1 M11 13h1',
+		clou: 'M8 4h8 M12 4v14 M10 18l2 3 2-3',
+		couteau: 'M4 20l10-10 3-6 3 3-6 3-10 10z M14 10l-3 3',
+		sorbier: 'M5 19L17 7 M9 15l-3-1 M12 12l-1-3 M14 10l3 1 M15 6h2v2h-2z M18 9h2v2h-2z M13 4h2v2h-2z',
+		ruban: 'M6 4h12v4h-5l3 12-4-3-4 3 3-12H6z',
+		lanterne: 'M9 4h6 M12 4v3 M8 7h8v11H8z M7 20h10 M12 10v5',
+		corde: 'M6 6h12v12H6z M9 9h6v6H9z M18 18l3 3',
+		herbes: 'M12 21V9 M12 13l-4-4 M12 11l4-4 M12 16l-5-3 M12 15l5-3 M9 21h6',
+		pierre: 'M6 8l5-4 6 2 3 6-4 7H9l-5-5z M11 10h3l1 3-3 2-2-2z',
+		plume: 'M19 4L7 16 M19 4l-2 9-6 3 M19 4l-9 2-3 6 M7 16l-3 4',
+		os: 'M8 8l8 8 M5 7l2-2 2 2-2 2z M15 17l2-2 2 2-2 2z',
+		defaut: 'M12 4l6 8-6 8-6-8z'
+	};
+	var ESPRIT_SVG_1740 = 'M12 3l6 7h-3v4H9v-4H6z M8 21v-6h8v6';
+
+	function svgObjet1740(icone, taille) {
+		var d = ICONES_OBJETS_1740[icone] || ICONES_OBJETS_1740.defaut;
+		return '<svg viewBox="0 0 24 24" width="' + taille + '" height="' + taille + '" aria-hidden="true"><path d="' + d + '"></path></svg>';
+	}
+
+	// Jauge personnelle de 0 à 10 (emprise : couleur du groupe ; rancune : couleurs du courroux)
+	function jaugePerso1740(n, couleur, nom) {
+		var cases = '';
+		for (var i = 0; i < 10; i++) {
+			var rempli = i < n;
+			var style = rempli ? (couleur ? 'background:' + couleur + ';opacity:' + (0.4 + i * 0.07).toFixed(2) : '') : '';
+			cases += '<span class="' + (rempli && !couleur ? 'rempli' : '') + '" style="' + style + '"></span>';
+		}
+		var t = nom + ' : ' + n + ' sur 10';
+		return '<span class="vp-jauge-1740' + (n >= 6 ? ' fremit' : '') + '" role="img" aria-label="' + t + '" title="' + t + '">' + cases + '</span>';
+	}
+
+	function groupe1740(nom) {
+		var g = null;
+		GROUPES_1740.forEach(function (x) { if (normaliserNom1740(x.nom) === normaliserNom1740(nom || '')) { g = x; } });
+		return g;
+	}
+
+	function offrandeEtat1740(saison, etat) {
+		var fait = /^fait/i.test(etat || '');
+		if (!etat) { return ''; }
+		return '<span class="vp-note-1740">offrande' + (saison ? ' de ' + echapper(saison) : '') + ' : <span class="' + (fait ? 'vp-fait-1740' : 'vp-afaire-1740') + '">' + (fait ? 'faite' : 'à faire') + '</span></span>';
+	}
+
+	// Onglets Pactes et esprits, Inventaire : lus dans la feuille du Veilleur
+	function profilFeuille1740(vp, bloc) {
+		var url = CONFIG.urlVeilleur || URL_VEILLEUR_1740;
+		var membre = vp.getAttribute('data-membre');
+		if (!url || !window.fetch || !/^\d+$/.test(membre || '')) { return; }
+		var cle = 'profil-1740-' + membre;
+		function afficher(d) {
+			if (!d || !d.ok) { return; }
+			var p = d.personnage;
+			var saison = d.saison || '';
+			// En-tête : gardien d'un objet
+			if (p && p.gardien && p.objet) {
+				var sur = $('.vp-sur-1740', vp);
+				sur.textContent = 'Garde de ' + p.objet.charAt(0).toLowerCase() + p.objet.slice(1);
+				sur.hidden = false;
+			}
+			// Pactes et esprits
+			var html = '';
+			if (p && p.gardien) {
+				var g = groupe1740(p.groupe);
+				var c = g ? g.couleur : 'var(--accent-vif)';
+				html += bloc('Le pacte', '<div class="vp-carte-1740">'
+					+ '<span class="vp-los-1740 double" style="color:' + c + '">' + (g ? '<svg viewBox="0 0 14 14" width="18" height="18" aria-hidden="true"><path d="' + g.rune + '"></path></svg>' : '') + '</span>'
+					+ '<div><div><b>' + echapper(p.entite || p.groupe) + '</b>' + (p.faveur ? ' <span class="vp-note-1740">· ' + echapper(p.faveur) + '</span>' : '') + '</div>'
+					+ (p.objet ? '<div class="vp-note-1740">' + echapper(p.objet) + '</div>' : '')
+					+ '<div class="vp-mesure-1740"><span class="vp-petit-titre-1740">Emprise</span>' + jaugePerso1740(p.emprise, g ? g.couleur : '', 'Emprise') + offrandeEtat1740(saison, p.offrande) + '</div></div></div>');
+			}
+			var prot = (d.protections || []).map(function (x) {
+				var g = groupe1740(x.groupe);
+				var c = g ? g.couleur : 'var(--accent-vif)';
+				return '<div class="vp-carte-1740"><span class="vp-los-1740" style="color:' + c + '">' + (g ? '<svg viewBox="0 0 14 14" width="16" height="16" aria-hidden="true"><path d="' + g.rune + '"></path></svg>' : '') + '</span>'
+					+ '<div><div><b style="color:' + c + '">' + echapper(g ? g.nom : x.groupe) + '</b>' + (x.entite ? ' <span class="vp-note-1740">· ' + echapper(x.entite) + (x.faveur ? ' · ' + echapper(x.faveur) : '') + '</span>' : '') + '</div>'
+					+ '<div class="vp-note-1740">' + echapper(x.objet) + (x.gardien ? ' — garde : ' + echapper(x.gardien) : '') + '</div></div></div>';
+			}).join('');
+			html += bloc('Sous la protection de', prot);
+			var esp = (d.esprits || []).map(function (x) {
+				return '<div class="vp-carte-1740"><span class="vp-los-1740" style="color:var(--accent-clair)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="' + ESPRIT_SVG_1740 + '"></path></svg></span>'
+					+ '<div><div><b>' + echapper(x.esprit) + '</b>' + (x.role ? ' <span class="vp-note-1740">· ' + echapper(x.role) + '</span>' : '') + '</div>'
+					+ (x.offrandeConvenue ? '<div class="vp-note-1740">Offrande convenue : ' + echapper(x.offrandeConvenue) + '</div>' : '')
+					+ '<div class="vp-mesure-1740"><span class="vp-petit-titre-1740">Rancune</span>' + jaugePerso1740(x.rancune, '', 'Rancune') + offrandeEtat1740(saison, x.offrande) + '</div></div></div>';
+			}).join('');
+			html += bloc('Esprits de la demeure', esp);
+			if (html) {
+				$('#vp-p-pactes-1740', vp).innerHTML = html;
+				$('.vp-onglet-1740[aria-controls="vp-p-pactes-1740"]', vp).hidden = false;
+			}
+			// Inventaire : visible pour tout personnage inscrit dans la feuille, même vide
+			var inv = d.inventaire || [];
+			if (p || inv.length) {
+				var cases = inv.map(function (o) {
+					var titre = o.nom + (o.description ? ' — ' + o.description : '') + (o.rare ? ' (objet rare)' : '');
+					return '<div class="vp-objet-1740' + (o.rare ? ' rare' : '') + '" title="' + echapper(titre) + '">'
+						+ (o.quantite > 1 ? '<b>' + o.quantite + '</b>' : '') + svgObjet1740(o.icone, 32) + '<small>' + echapper(o.nom) + '</small></div>';
+				}).join('');
+				var h = bloc('Inventaire', cases ? '<div class="vp-inv-1740">' + cases + '</div>' : '<p class="vp-vide-1740">Rien pour l’instant.</p>', true);
+				if (p) {
+					h += bloc('Jetons de la saison', '<div class="vp-carte-1740"><span class="vp-jeton-1740">' + p.jetons + '</span>'
+						+ '<span class="vp-note-1740">' + (saison ? 'Jetons de ' + echapper(saison) + ', à' : 'À') + ' dépenser à la Source sacrée ou chez l’Apothicaire</span></div>');
+				}
+				$('#vp-p-inventaire-1740', vp).innerHTML = h;
+				$('.vp-onglet-1740[aria-controls="vp-p-inventaire-1740"]', vp).hidden = false;
+			}
+		}
+		try {
+			var garde = JSON.parse(sessionStorage.getItem(cle) || 'null');
+			if (garde && Date.now() - garde.t < 5 * 60 * 1000) { afficher(garde.d); return; }
+		} catch (e) { /* rien */ }
+		fetch(url + (url.indexOf('?') === -1 ? '?' : '&') + 'action=profil&membre=' + membre)
+			.then(function (r) { return r.json(); })
+			.then(function (d) {
+				try { sessionStorage.setItem(cle, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* rien */ }
+				afficher(d);
+			})
+			.catch(function () { /* le Veilleur ne répond pas : onglets cachés */ });
 	}
 
 	// Lecteur YouTube : rangée compacte avec pochette ternie ; la fenêtre YouTube (200 × 200,

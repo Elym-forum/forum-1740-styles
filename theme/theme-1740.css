@@ -6851,3 +6851,43 @@ html body#modernbb a.vp-ecouter-1740 { display: inline-flex; padding: 8px 16px; 
 	.vp-pastille-1740, .vp-panneau-1740, .vp-fenetre-1740, .vp-pochette-1740 img, .vp-1740 .ornement-1740 .filet { animation: none; }
 }
 
+/* ---------- Onglet Pactes et esprits ---------- */
+.vp-carte-1740 { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px dotted var(--ligne); }
+.vp-carte-1740:last-child { border-bottom: none; }
+.vp-carte-1740 b { font-weight: 400; color: var(--texte-clair); }
+.vp-los-1740 { width: 38px; height: 38px; margin: 0 auto; display: flex; align-items: center; justify-content: center; border: 1px solid currentColor; transform: rotate(45deg); }
+.vp-los-1740.double { outline: 1px solid currentColor; outline-offset: 3px; }
+.vp-los-1740 svg { transform: rotate(-45deg); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: square; }
+.vp-note-1740 { font-style: italic; font-size: 15px; color: var(--texte-doux); }
+.vp-fait-1740 { color: var(--accent-clair); }
+.vp-afaire-1740 { color: #B8705A; }
+.vp-mesure-1740 { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.vp-petit-titre-1740 { min-width: 70px; font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.1em; color: var(--texte-doux); }
+.vp-jauge-1740 { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; width: 150px; padding: 2px; box-sizing: border-box; border: 1px solid var(--ligne); }
+.vp-jauge-1740 span { height: 6px; background: rgba(58, 53, 43, 0.5); }
+.vp-jauge-1740 span.rempli:nth-child(1) { background: var(--courroux-1); }
+.vp-jauge-1740 span.rempli:nth-child(2) { background: var(--courroux-2); }
+.vp-jauge-1740 span.rempli:nth-child(3) { background: var(--courroux-3); }
+.vp-jauge-1740 span.rempli:nth-child(4) { background: var(--courroux-4); }
+.vp-jauge-1740 span.rempli:nth-child(5) { background: var(--courroux-5); }
+.vp-jauge-1740 span.rempli:nth-child(6) { background: var(--courroux-6); }
+.vp-jauge-1740 span.rempli:nth-child(7) { background: var(--courroux-7); }
+.vp-jauge-1740 span.rempli:nth-child(8) { background: var(--courroux-8); }
+.vp-jauge-1740 span.rempli:nth-child(9) { background: var(--courroux-9); }
+.vp-jauge-1740 span.rempli:nth-child(10) { background: var(--courroux-10); }
+.vp-jauge-1740.fremit { animation: fremit-1740 5s linear infinite; }
+
+/* ---------- Onglet Inventaire ---------- */
+.vp-inv-1740 { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.vp-objet-1740 { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 10px; border: 1px solid var(--ligne); background: rgba(14, 13, 10, 0.55) var(--img-grain); transition: border-color 0.4s; }
+.vp-objet-1740:hover { border-color: var(--accent); }
+.vp-objet-1740::before { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(74, 69, 54, 0.45); pointer-events: none; }
+.vp-objet-1740 svg { color: var(--accent-vif); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: square; stroke-linejoin: miter; }
+.vp-objet-1740 small { font-size: 14px; line-height: 1.15; text-align: center; color: var(--texte-doux); }
+/* Quantité : centrée dans une case carrée posée à égale distance du haut et de la droite */
+.vp-objet-1740 b { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-family: 'Alegreya SC', serif; font-weight: 400; font-size: 16px; line-height: 1; color: var(--ocre-doux); font-variant-numeric: lining-nums tabular-nums; }
+.vp-objet-1740.rare { border-color: #7A6A45; }
+.vp-objet-1740.rare svg { color: #C9B27A; }
+.vp-jeton-1740 { width: 44px; height: 44px; margin: 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--ocre-doux); font-family: 'Alegreya SC', serif; font-size: 20px; color: var(--ocre-doux); font-variant-numeric: oldstyle-nums; }
+@media (prefers-reduced-motion: reduce) { .vp-jauge-1740.fremit { animation: none; } }
+

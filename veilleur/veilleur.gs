@@ -128,7 +128,80 @@ function doGet(e) {
     });
     return reponse({ ok: true, lieux: publics });
   }
+  if (e && e.parameter && e.parameter.action === 'profil') {
+    var membre = parseInt(e.parameter.membre, 10);
+    if (!(membre > 0)) {
+      return reponse({ ok: false, erreur: 'Membre inconnu.' });
+    }
+    return reponse(lireProfil(membre));
+  }
   return reponse({ ok: false, erreur: 'Action inconnue.' });
+}
+
+// ===== Profil d'un membre : pacte, protections, esprits, inventaire, jetons =====
+// Onglets : Personnages, Protections, Foyers, Inventaires, Objets (voir README).
+function lignesDe(nomOnglet) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var f = null;
+  try { f = onglet(nomOnglet); } catch (err) { return []; }   // onglet absent : rien
+  var v = f.getDataRange().getValues();
+  return v.slice(1);
+}
+
+function texte(c) {
+  return String(c === undefined || c === null ? '' : c).trim();
+}
+
+function lireProfil(membre) {
+  var de = function (l) { return parseInt(l[0], 10) === membre; };
+  var r = { ok: true, membre: membre, saison: lireReglages().SAISON || '' };
+
+  var perso = lignesDe('Personnages').filter(de)[0];
+  if (perso) {
+    r.personnage = {
+      gardien: oui(perso[2]),
+      groupe: texte(perso[3]),
+      entite: texte(perso[4]),
+      faveur: texte(perso[5]),
+      objet: texte(perso[6]),
+      emprise: Math.max(0, Math.min(10, parseInt(perso[7], 10) || 0)),
+      offrande: texte(perso[8]),
+      jetons: Math.max(0, parseInt(perso[9], 10) || 0)
+    };
+  }
+
+  r.protections = lignesDe('Protections').filter(de).map(function (l) {
+    return { groupe: texte(l[2]), entite: texte(l[3]), faveur: texte(l[4]), objet: texte(l[5]), gardien: texte(l[6]) };
+  }).filter(function (x) { return x.groupe || x.objet; });
+
+  r.esprits = lignesDe('Foyers').filter(de).map(function (l) {
+    return {
+      esprit: texte(l[2]), role: texte(l[3]), offrandeConvenue: texte(l[4]),
+      rancune: Math.max(0, Math.min(10, parseInt(l[5], 10) || 0)), offrande: texte(l[6])
+    };
+  }).filter(function (x) { return x.esprit; });
+
+  var catalogue = {};
+  lignesDe('Objets').forEach(function (l) {
+    var id = texte(l[0]);
+    if (id) {
+      catalogue[id] = { nom: texte(l[1]) || id, categorie: texte(l[2]), icone: texte(l[3]), description: texte(l[4]), rare: oui(l[6]) };
+    }
+  });
+  var cumul = {};
+  var ordre = [];
+  lignesDe('Inventaires').filter(de).forEach(function (l) {
+    var id = texte(l[2]);
+    var q = parseInt(l[3], 10);
+    if (!id) { return; }
+    if (!(id in cumul)) { cumul[id] = 0; ordre.push(id); }
+    cumul[id] += isNaN(q) ? 1 : q;   // une quantité négative retire des objets
+  });
+  r.inventaire = ordre.filter(function (id) { return cumul[id] > 0; }).map(function (id) {
+    var o = catalogue[id] || { nom: id, categorie: '', icone: '', description: '', rare: false };
+    return { id: id, nom: o.nom, categorie: o.categorie, icone: o.icone, description: o.description, rare: o.rare, quantite: cumul[id] };
+  });
+  return r;
 }
 
 // ===== Connexion du compte Veilleur =====
