@@ -2805,6 +2805,86 @@
 		suiv.addEventListener('click', function () { if (lecteur && lecteur.nextVideo) { lecteur.nextVideo(); } });
 	}
 
+	/* ------------------------------------------------------------------
+	   Profil en fenêtre : un clic sur un lien de profil (/u12) ouvre le
+	   profil par-dessus la page. Ctrl+clic, clic du milieu ou nouvel onglet :
+	   la vraie page. Fermeture : clic à l'extérieur, bouton ou Échap.
+	   ------------------------------------------------------------------ */
+	var RE_PROFIL_1740 = /^\/u(\d+)(-[^\/?#]*)?\/?$/;
+
+	function initProfilFenetre() {
+		if ($('#vp-1740') || document.documentElement.hasAttribute('data-profil-fenetre-1740')) { return; }
+		document.documentElement.setAttribute('data-profil-fenetre-1740', '');
+		var voile = null;
+		var retour = null;
+
+		function fermer() {
+			if (!voile) { return; }
+			voile.remove();
+			voile = null;
+			document.documentElement.classList.remove('vpf-ouvert-1740');
+			document.removeEventListener('keydown', clavier, true);
+			if (retour && retour.focus) { retour.focus(); }
+		}
+		function clavier(e) {
+			if (e.key === 'Escape') { e.preventDefault(); fermer(); }
+		}
+		function ouvrir(href) {
+			if (!voile) {
+				voile = document.createElement('div');
+				voile.className = 'vpf-voile-1740';
+				voile.innerHTML = '<button type="button" class="vpf-fond-1740" aria-label="Fermer le profil"></button>'
+					+ '<div class="vpf-zone-1740"><div class="vpf-fenetre-1740" role="dialog" aria-modal="true" aria-label="Profil">'
+					+ '<div class="vpf-barre-1740"><a class="vpf-page-1740" href="#" target="_blank" rel="noopener">Ouvrir la page du profil</a>'
+					+ '<button type="button" class="vpf-fermer-1740" aria-label="Fermer"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>'
+					+ '<div class="vpf-contenu-1740"></div></div></div>';
+				document.body.appendChild(voile);
+				$('.vpf-fond-1740', voile).addEventListener('click', fermer);
+				$('.vpf-fermer-1740', voile).addEventListener('click', fermer);
+				$('.vpf-zone-1740', voile).addEventListener('click', function (e) { if (e.target === this) { fermer(); } });
+				document.addEventListener('keydown', clavier, true);
+			}
+			// Même largeur et même place que la colonne du forum derrière
+			var ref = $('#main-content') || $('#wrap');
+			var fen = $('.vpf-fenetre-1740', voile);
+			if (ref && window.innerWidth > 760) {
+				var bord = ref.getBoundingClientRect();
+				fen.style.width = Math.round(bord.width) + 'px';
+				fen.style.marginLeft = Math.round(bord.left) + 'px';
+			}
+			$('.vpf-page-1740', voile).href = href;
+			document.documentElement.classList.add('vpf-ouvert-1740');
+			var contenu = $('.vpf-contenu-1740', voile);
+			contenu.innerHTML = '<p class="vpf-attente-1740">Le registre s’ouvre…</p>';
+			$('.vpf-zone-1740', voile).scrollTop = 0;
+			$('.vpf-fermer-1740', voile).focus();
+			fetch(href, { credentials: 'same-origin' })
+				.then(function (r) { if (!r.ok) { throw new Error('page'); } return r.text(); })
+				.then(function (html) {
+					if (!voile) { return; }
+					var doc = new DOMParser().parseFromString(html, 'text/html');
+					var vp = doc.getElementById('vp-1740');
+					if (!vp) { throw new Error('profil'); }
+					contenu.innerHTML = '';
+					contenu.appendChild(document.importNode(vp, true));
+					initVoirProfil();
+				})
+				.catch(function () { location.href = href; });   // en cas de problème : la vraie page
+		}
+
+		document.addEventListener('click', function (e) {
+			if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+			var a = e.target.closest && e.target.closest('a[href]');
+			if (!a || a.target === '_blank' || a.classList.contains('vpf-page-1740') || a.closest('form')) { return; }
+			var u;
+			try { u = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+			if (u.origin !== location.origin || !RE_PROFIL_1740.test(u.pathname) || u.search) { return; }
+			e.preventDefault();
+			if (!voile) { retour = a; }
+			ouvrir(u.pathname);
+		});
+	}
+
 	/* ---------- Sujets surveillés : icônes du thème et préfixes ---------- */
 	var SVG_ETAT_1740 = '<svg class="etat-sujet-1740" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">'
 		+ '<g class="e-nouveau"><circle class="disque" cx="12" cy="12" r="9"></circle><g class="petales"><circle cx="21" cy="12" r="9"></circle><circle cx="3" cy="12" r="9"></circle></g><circle class="coeur" cx="12" cy="12" r="2"></circle></g>'
@@ -4457,6 +4537,7 @@
 		if ($('.forum-tete-1740')) { initListe(); }
 		initJaugesCourroux();
 		initVoirProfil();
+		initProfilFenetre();
 		initProgression();
 		if ($('.lettres-tete-1740')) { initLettres(); initOngletsLettres(); }
 		titresEcriture();
