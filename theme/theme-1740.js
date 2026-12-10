@@ -2592,7 +2592,8 @@
 		});
 		choisir(onglets[0]);
 
-		// 6. Pactes et esprits, Inventaire (feuille du Veilleur)
+		// 6. Pactes et esprits, Inventaire (feuille du Veilleur) ; le genre accorde « Gardien / Gardienne »
+		vp.setAttribute('data-genre', champ('Genre'));
 		profilFeuille1740(vp, bloc);
 	}
 
@@ -2665,7 +2666,9 @@
 			// En-tête : gardien d'un objet
 			if (p && p.gardien && p.objet) {
 				var sur = $('.vp-sur-1740', vp);
-				sur.textContent = 'Garde de ' + p.objet.charAt(0).toLowerCase() + p.objet.slice(1);
+				var genre = cleChamp1740(vp.getAttribute('data-genre') || '');
+				var titre = genre === 'femme' ? 'Gardienne' : genre === 'homme' ? 'Gardien' : 'Gardien\u00b7ne';
+				sur.textContent = titre + ' de ' + p.objet.charAt(0).toLowerCase() + p.objet.slice(1);
 				sur.hidden = false;
 			}
 			// Pactes et esprits
