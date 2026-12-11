@@ -2742,7 +2742,7 @@
 		}
 		try {
 			var garde = JSON.parse(sessionStorage.getItem(cle) || 'null');
-			if (garde && Date.now() - garde.t < 5 * 60 * 1000) { afficher(garde.d); return; }
+			if (garde && Date.now() - garde.t < 2 * 60 * 1000) { afficher(garde.d); return; }
 		} catch (e) { /* rien */ }
 		fetch(url + (url.indexOf('?') === -1 ? '?' : '&') + 'action=profil&membre=' + membre)
 			.then(function (r) { return r.json(); })
@@ -4537,6 +4537,521 @@
 		majBoutons();
 	}
 
+	/* ------------------------------------------------------------------
+	   Rencontres du Veilleur (maquettes « Rencontre » et « Lanterne »)
+	   - Listes et haut du sujet : pendant qu'une rencontre attend des
+	     réactions, une lanterne qui luit prend la place du losange.
+	   - Message de rencontre : boîte « Une rencontre », puis « Que
+	     faites-vous ? » (fuir, offrande, attaquer, réponse écrite) pour
+	     chaque participant qui n'a pas encore agi.
+	   - Réponses et conclusion : les marques du Veilleur deviennent des
+	     encadrés (choix, « Ce qui change », butin).
+	   Données : /exec?action=lanternes et /exec?action=rencontre.
+	   ------------------------------------------------------------------ */
+	var LANTERNE_SVG_1740 = '<svg viewBox="6.4 0.8 11.2 18.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'
+		+ '<path d="M9.5 4a2.5 2.5 0 0 1 5 0"></path><path d="M8 6h8l-1 2H9z"></path><path d="M9 8c-1 2-1.5 5-1 9h8c.5-4 0-7-1-9"></path>'
+		+ '<path d="M7 17h10v2H7z"></path><path d="M12 8v1.5"></path>'
+		+ '<path class="flamme-1740" d="M12 10.5c1.4 1.5 1.8 2.8 1 4a1.3 1.3 0 0 1-2 0c-.8-1.2-.4-2.5 1-4z" stroke="none"></path></svg>';
+	var CHOIX_SVG_1740 = {
+		fuir: 'M4 12h12M11 6l6 6-6 6M20 4v16',
+		offrir: 'M5 13h14l-2 7H7z M8 13c0-3 2-5 4-8 2 3 4 5 4 8',
+		attaquer: 'M4 20l9-9 M13 11l5-7 2 2-7 5 M6 14l4 4'
+	};
+	var CHOIX_1740 = {
+		fuir: { nom: 'Fuir', aide: 'Tenter de s’échapper. Plus le lieu est courroucé, plus c’est difficile.', bouton: 'Publier et fuir', verbe: 'tente de fuir' },
+		offrir: { nom: 'Offrande', aide: 'Donner un objet. Si la créature l’accepte, elle s’apaise.', bouton: 'Publier et faire l’offrande', verbe: 'fait une offrande' },
+		attaquer: { nom: 'Attaquer', aide: 'Se défendre avec une arme ou une protection. Risqué.', bouton: 'Publier et attaquer', verbe: 'attaque' }
+	};
+
+	// Le paramètre « _ » change à chaque appel : aucune réponse gardée en cache par le navigateur ou par Google
+	var cleRencontre1740 = '';
+
+	function urlVeilleur1740(action) {
+		var url = CONFIG.urlVeilleur || URL_VEILLEUR_1740;
+		return url ? url + (url.indexOf('?') === -1 ? '?' : '&') + action + '&_=' + Date.now() : '';
+	}
+
+	function svgChoix1740(k, t) {
+		return '<svg viewBox="0 0 24 24" width="' + t + '" height="' + t + '" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" aria-hidden="true"><path d="' + CHOIX_SVG_1740[k] + '"></path></svg>';
+	}
+
+	function texteAttente1740(x) {
+		var n = x.agi || 0;
+		return 'Le Veilleur attend : ' + n + ' participant·e' + (n > 1 ? 's' : '') + ' sur ' + (x.total || 0) + (n > 1 ? ' ont agi' : ' a agi');
+	}
+
+	function lanterne1740(x) {
+		var s = document.createElement('span');
+		s.className = 'lanterne-1740';
+		s.setAttribute('role', 'img');
+		s.setAttribute('aria-label', texteAttente1740(x));
+		s.title = texteAttente1740(x);
+		s.innerHTML = LANTERNE_SVG_1740;
+		return s;
+	}
+
+	// Sujets où une rencontre attend des réactions : { n° du sujet: { agi, total } }, gardés 1 minute
+	// forcer : on ne se fie pas à la liste gardée (page d'un sujet où le Veilleur vient de poster une rencontre)
+	function lireLanternes1740(rappel, forcer) {
+		var url = urlVeilleur1740('action=lanternes');
+		if (!url || !window.fetch) { return; }
+		try {
+			var garde = forcer ? null : JSON.parse(sessionStorage.getItem('lanternes-1740') || 'null');
+			if (garde && Date.now() - garde.t < 60 * 1000) { rappel(garde.sujets); return; }
+		} catch (e) { /* stockage indisponible */ }
+		fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+			if (!d || !d.ok) { return; }
+			var sujets = {};
+			(d.sujets || []).forEach(function (x) { sujets[x.sujet] = { agi: x.agi, total: x.total }; });
+			try { sessionStorage.setItem('lanternes-1740', JSON.stringify({ t: Date.now(), sujets: sujets })); } catch (e) { /* rien */ }
+			rappel(sujets);
+		}).catch(function () { /* le Veilleur ne répond pas : rien ne change */ });
+	}
+
+	function numeroSujet1740() {
+		var m = /\/t(\d+)(?:p\d+)?-/.exec(location.pathname) || /[?&]t=(\d+)/.exec(location.search);
+		if (m) { return parseInt(m[1], 10); }
+		var champ = $('input[name="t"]');
+		return champ ? parseInt(champ.value, 10) || 0 : 0;
+	}
+
+	function auteurMessage1740(post) {
+		var a = $('.postprofile-name a[href^="/u"]', post) || $('a[href^="/u"]', post);
+		var m = a ? /^\/u(\d+)/.exec(a.getAttribute('href')) : null;
+		return { id: m ? parseInt(m[1], 10) : 0, nom: a ? a.textContent.trim() : '' };
+	}
+
+	function liensMarque1740(racine, marque) {
+		return $$('a[href*="#' + marque + '"]', racine).filter(function (a) { return !a.closest('blockquote'); });
+	}
+
+	// Élément suivant (la liste qui suit une marque), en sautant les sauts de ligne
+	function listeApres1740(lien) {
+		var n = lien.nextSibling;
+		while (n && (n.nodeType === 3 && !n.nodeValue.trim() || n.nodeName === 'BR')) { n = n.nextSibling; }
+		return n && n.nodeName === 'UL' ? n : null;
+	}
+
+	function bloc1740(titre, corps, plein) {
+		var s = document.createElement('section');
+		s.className = 'vp-bloc-1740 rc-bloc-1740';
+		s.innerHTML = '<span class="vp-coins-1740" aria-hidden="true"></span><h2 class="vp-bloc-tete-1740">' + titre + '</h2>'
+			+ '<div class="vp-bloc-corps-1740' + (plein ? ' plein' : '') + '"></div>';
+		var c = $('.vp-bloc-corps-1740', s);
+		if (typeof corps === 'string') { c.innerHTML = corps; } else if (corps) { c.appendChild(corps); }
+		return s;
+	}
+
+	// « Personnage : Erik » (liste du Veilleur) → [« Personnage », « Erik »]
+	function ligneBilan1740(li) {
+		var fort = $('strong, b', li);
+		var nom = fort ? fort.textContent.replace(/\s*:\s*$/, '').trim() : '';
+		var valeur = li.textContent.replace(fort ? fort.textContent : '', '').trim();
+		return [nom, valeur];
+	}
+
+	function habillerMarques1740() {
+		$$('.post-1740').forEach(function (post) {
+			var auteur = auteurMessage1740(post);
+			// Choix d'un joueur : petit encadré à la fin de sa réponse
+			liensMarque1740(post, 'choix-1740-').forEach(function (a) {
+				var m = /#choix-1740-(fuir|offrir|attaquer)/.exec(a.getAttribute('href'));
+				if (!m) { return; }
+				var detail = a.textContent.trim();
+				var d = document.createElement('div');
+				d.className = 'rc-marque-1740';
+				d.innerHTML = svgChoix1740(m[1], 22) + '<div><div class="rc-marque-titre-1740">' + echapper((auteur.nom || '') + ' ' + CHOIX_1740[m[1]].verbe) + '</div>'
+					+ '<div class="rc-note-1740">' + (detail && detail !== '⁂' ? echapper(detail) + ' · ' : '') + 'choix transmis au Veilleur</div></div>';
+				a.parentNode.replaceChild(d, a);
+			});
+			// Conclusion : « Ce qui change »
+			liensMarque1740(post, 'bilan-1740').forEach(function (a) {
+				var ul = listeApres1740(a);
+				if (!ul) { a.remove(); return; }
+				var lignes = $$('li', ul).map(ligneBilan1740).filter(function (x) { return x[0]; });
+				var html = '<dl class="rc-effets-1740">' + lignes.map(function (x) {
+					var v = echapper(x[1]).replace(/(−\d+)/g, '<span class="rc-hausse-1740">$1</span>').replace(/(\+\d+)/g, '<span class="rc-baisse-1740">$1</span>');
+					return '<div><dt>' + echapper(x[0]) + '</dt><dd>' + v + '</dd></div>';
+				}).join('') + '</dl>';
+				var b = bloc1740('Ce qui change', html, false);
+				ul.parentNode.replaceChild(b, ul);
+				a.remove();
+			});
+			// Butin : encadré doré
+			liensMarque1740(post, 'butin-1740').forEach(function (a) {
+				var ul = listeApres1740(a);
+				if (!ul) { a.remove(); return; }
+				var items = $$('li', ul);
+				var recit = items[0] ? items[0].textContent.trim() : '';
+				var ligne = items[1] ? ligneBilan1740(items[1]) : null;
+				var d = document.createElement('div');
+				d.className = 'rc-butin-1740';
+				d.innerHTML = '<span class="rc-butin-ic-1740" aria-hidden="true">' + svgObjet1740('os', 22) + '</span><div>'
+					+ '<div class="rc-butin-titre-1740">Un objet laissé derrière</div><div class="rc-butin-recit-1740">' + echapper(recit) + '</div>'
+					+ (ligne ? '<div class="rc-note-1740">' + echapper(ligne[0]) + ' : <span class="rc-baisse-1740">' + echapper(ligne[1]) + '</span></div>' : '') + '</div>';
+				ul.parentNode.replaceChild(d, ul);
+				a.remove();
+			});
+		});
+	}
+
+	// Message de rencontre du Veilleur : le texte passe dans « Une rencontre »
+	function habillerRencontre1740(lien) {
+		var corps = lien.parentNode;
+		var creature = lien.textContent.trim();
+		if (creature === '⁂') { creature = ''; }
+		var liensAriane = $$('.ariane-1740 a.nav');
+		var lieu = liensAriane.length ? liensAriane[liensAriane.length - 1].textContent.trim() : '';
+		var momentEl = $('.marque-etat-1740.avec-nom-1740 .moment-1740 span');
+		var note = ['Rencontre', lieu, momentEl ? momentEl.textContent.trim() : ''].filter(String).join(' · ');
+		var recit = document.createElement('div');
+		recit.className = 'rc-recit-1740';
+		lien.remove();
+		while (corps.firstChild) { recit.appendChild(corps.firstChild); }
+		// Sauts de ligne en trop à la fin du texte
+		while (recit.lastChild && (recit.lastChild.nodeName === 'BR' || recit.lastChild.nodeType === 3 && !recit.lastChild.nodeValue.trim())) { recit.removeChild(recit.lastChild); }
+		var carte = document.createElement('div');
+		carte.className = 'rc-carte-1740';
+		carte.innerHTML = '<span class="rc-los-1740" aria-hidden="true"></span><div><div class="rc-creature-1740">' + echapper(creature || 'Une présence') + '</div>'
+			+ '<div class="rc-note-1740 rc-lieu-1740">' + echapper(note) + '</div></div>';
+		var contenu = document.createElement('div');
+		contenu.appendChild(carte);
+		contenu.appendChild(recit);
+		var b = bloc1740('Une rencontre', contenu, true);
+		var zone = document.createElement('div');
+		zone.className = 'rc-zone-1740';
+		zone.appendChild(b);
+		corps.appendChild(zone);
+		return zone;
+	}
+
+	function libelleChances1740(p) {
+		return p >= 0.6 ? 'Bonnes' : p >= 0.45 ? 'Moyennes' : 'Faibles';
+	}
+
+	function lireConsequences1740(uid, rappel) {
+		fetch('/u' + uid, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+			var doc = new DOMParser().parseFromString(html, 'text/html');
+			var val = '';
+			$$('dl.vp-src-champ-1740', doc).forEach(function (dl) {
+				var dt = $('dt', dl);
+				var dd = $('dd', dl);
+				if (!dt || !dd || !/^cons/i.test(normaliserNom1740(dt.textContent))) { return; }
+				// Champ de type liste : seule la valeur choisie compte, pas la liste des options
+				var copie = dd.cloneNode(true);
+				$$('select, option, script, datalist', copie).forEach(function (x) { x.remove(); });
+				var t = copie.textContent.trim();
+				var m = /^(Aucun|Légères|Modérées|Sérieuses|Jusqu.à la mort)/i.exec(t);
+				val = m ? m[1] : t;
+			});
+			rappel(!val || /^aucun/i.test(val) ? 'Légères' : val);
+		}).catch(function () { rappel(''); });
+	}
+
+	// Poste une réponse dans le sujet, comme le bouton « Envoyer » du formulaire de réponse
+	function posterReponse1740(sujet, message) {
+		return fetch('/post?mode=reply&t=' + sujet, { credentials: 'same-origin' })
+			.then(function (r) { return r.text(); })
+			.then(function (html) {
+				var doc = new DOMParser().parseFromString(html, 'text/html');
+				var zone = doc.querySelector('textarea[name="message"]');
+				var form = zone ? zone.form || zone.closest('form') : null;
+				if (!form) { throw new Error('formulaire introuvable'); }
+				var donnees = new URLSearchParams();
+				$$('input, textarea, select', form).forEach(function (ch) {
+					var nom = ch.getAttribute('name');
+					var type = (ch.getAttribute('type') || '').toLowerCase();
+					if (!nom || ch.disabled || type === 'file' || type === 'submit' || type === 'button' || type === 'image') { return; }
+					if ((type === 'checkbox' || type === 'radio') && !ch.checked) { return; }
+					if (ch.nodeName === 'SELECT') { if (ch.value) { donnees.append(nom, ch.value); } return; }
+					donnees.append(nom, ch.value);
+				});
+				donnees.set('message', message);
+				var envoi = form.querySelector('input[name="post"], button[name="post"]');
+				donnees.set('post', envoi ? envoi.value || 'Envoyer' : 'Envoyer');
+				return fetch(form.getAttribute('action') || '/post', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+					body: donnees.toString()
+				});
+			})
+			.then(function (r) {
+				if (!r.ok) { throw new Error('envoi refusé'); }
+				return r.text();
+			})
+			.then(function (html) {
+				// Forumactif renvoie une page d'erreur (anti-flood, sujet verrouillé…) avec un message
+				if (/flood|vous ne pouvez pas|ne pouvez pas|n'avez pas la permission/i.test(html) && !/#choix-1740-/.test(html)) {
+					var doc = new DOMParser().parseFromString(html, 'text/html');
+					var msg = doc.querySelector('.panel .inner p, .message, .box-content p');
+					if (msg && msg.textContent.trim().length < 300) { throw new Error(msg.textContent.trim()); }
+				}
+				return html;
+			});
+	}
+
+	// Boîte « Que faites-vous ? »
+	function blocReaction1740(info, sujet, uid, peutAgir, dejaAgi) {
+		var agis = (info.agi || []).map(Number);
+		var participants = info.participants || [];
+		var html = '<p class="rc-note-1740 rc-intro-1740">Chaque participant·e choisit une fois et écrit sa réponse. Le Veilleur racontera l’issue à son prochain passage, une fois que tout le monde aura agi.</p>';
+		if (participants.length) {
+			html += '<div class="rc-participants-1740"><span class="rc-petit-titre-1740">Participant·es</span>' + participants.map(function (p) {
+				var etat = (agis.indexOf(p.id) !== -1 || (p.id === uid && dejaAgi)) ? '<span class="rc-fait-1740">· a agi</span>'
+					: p.id === uid ? '<span class="rc-note-1740">· à vous d’agir</span>' : '<span class="rc-note-1740">· en attente</span>';
+				return '<span class="rc-participant-1740">' + echapper(p.nom) + ' ' + etat + '</span>';
+			}).join('') + '</div>';
+		}
+		if (!peutAgir) {
+			html += '<p class="rc-note-1740 rc-statut-1740">' + (dejaAgi ? 'Votre choix est transmis. Le Veilleur racontera l’issue quand tout le monde aura agi.'
+				: uid ? 'Seules les personnes qui participent à la scène peuvent agir.' : 'Connectez-vous pour agir.') + '</p>';
+			return bloc1740('Que faites-vous ?', html, true);
+		}
+		html += '<div class="rc-choix-1740" role="group" aria-label="Que faites-vous ?">' + ['fuir', 'offrir', 'attaquer'].map(function (k) {
+			return '<button type="button" data-choix="' + k + '" aria-pressed="false">' + svgChoix1740(k, 26) + '<b>' + CHOIX_1740[k].nom + '</b><i>' + CHOIX_1740[k].aide + '</i></button>';
+		}).join('') + '</div>'
+			+ '<div class="rc-objets-zone-1740" hidden></div>'
+			+ '<div class="rc-chances-1740" hidden><b>Vos chances</b><span></span></div>'
+			+ '<div class="rc-ecrire-1740"><label class="rc-petit-titre-1740" for="rc-reponse-' + sujet + '">Votre réponse</label>'
+			+ '<div class="rc-avert-1740">Écrivez la scène jusqu’au moment où votre personnage agit : sa surprise, ses émotions, ce qui le pousse à faire ce choix. N’écrivez pas l’issue, le Veilleur la racontera.</div>'
+			+ '<div><div class="rc-outils-1740"><button type="button" data-bb="b" title="Gras"><b>G</b></button><button type="button" data-bb="i" title="Italique"><i>I</i></button><button type="button" data-bb="u" title="Souligné"><u>S</u></button><button type="button" data-bb="guillemets" title="Guillemets">« »</button></div>'
+			+ '<textarea id="rc-reponse-' + sujet + '" class="rc-reponse-1740" placeholder="Choisissez d’abord ce que fait votre personnage."></textarea></div></div>'
+			+ '<p class="rc-erreur-1740" role="alert"></p>'
+			+ '<div class="rc-pied-1740"><span class="rc-note-1740">Vos conséquences : <span class="rc-conseq-1740">…</span></span><button type="button" class="rc-agir-1740" disabled>Choisir d’abord</button></div>';
+		return bloc1740('Que faites-vous ?', html, true);
+	}
+
+	function brancherReaction1740(b, info, sujet) {
+		var creature = info.creature || 'la créature';
+		var C = info.chances || {};
+		var choix = '';
+		var objet = null;
+		var zoneObjets = $('.rc-objets-zone-1740', b);
+		var chances = $('.rc-chances-1740', b);
+		var zone = $('.rc-reponse-1740', b);
+		var bouton = $('.rc-agir-1740', b);
+		var erreur = $('.rc-erreur-1740', b);
+		var cle = 'brouillon-rencontre-1740-' + cleRencontre1740;
+		try { zone.value = localStorage.getItem(cle) || ''; } catch (e) { /* rien */ }
+		// La boîte garde sa taille de départ, puis grandit avec le texte (pas de barre de défilement)
+		function grandir() {
+			zone.style.height = 'auto';
+			zone.style.height = Math.max(300, zone.scrollHeight + 2) + 'px';
+		}
+		grandir();
+		zone.addEventListener('input', function () {
+			grandir();
+			erreur.textContent = '';
+			try { localStorage.setItem(cle, zone.value); } catch (e) { /* rien */ }
+		});
+		var exemples = {
+			fuir: 'Écrivez la surprise de votre personnage, ce qui se passe sous ses yeux, ses émotions, ce qui le pousse à vouloir fuir…',
+			offrir: 'Écrivez la scène jusqu’au moment où votre personnage tend son offrande…',
+			attaquer: 'Écrivez la scène jusqu’au moment où votre personnage frappe ou se défend…'
+		};
+		function objets(k) {
+			var liste = info.objets || [];
+			if (k === 'offrir') {
+				return liste.slice().sort(function (a, b2) { return (b2.accepte ? 1 : 0) - (a.accepte ? 1 : 0); });
+			}
+			return liste.filter(function (o) { return o.role === 'arme' || o.role === 'protection'; })
+				.sort(function (a, b2) { return (b2.blesse ? 1 : 0) - (a.blesse ? 1 : 0); });
+		}
+		function calcul() {
+			var n = Number(info.niveau) || 0;
+			if (choix === 'fuir') {
+				var p = Math.max(0.05, (C.FUITE_BASE || 0.8) - n * (C.FUITE_PAR_NIVEAU || 0.1));
+				return libelleChances1740(p) + (n >= 2 ? ', le lieu est courroucé (' + n + ' sur 5)' : '');
+			}
+			if (choix === 'offrir') {
+				if (!objet) { return ''; }
+				return objet.accepte ? libelleChances1740(C.OFFRANDE_ACCEPTEE || 0.9) + ', ' + creature + ' accepte cet objet'
+					: libelleChances1740(C.OFFRANDE_AUTRE || 0.4) + ', ' + creature + ' n’en veut pas';
+			}
+			if (choix === 'attaquer') {
+				if (!objet) { return objets('attaquer').length ? '' : libelleChances1740(C.ATTAQUE_SANS_RIEN || 0.1) + ', à mains nues'; }
+				if (objet.role === 'protection') { return libelleChances1740(C.ATTAQUE_PROTECTION || 0.25) + ', mais les conséquences sont adoucies si ça tourne mal'; }
+				return objet.blesse ? libelleChances1740(C.ATTAQUE_ARME_EFFICACE || 0.65) + ', cette arme blesse ' + creature
+					: libelleChances1740(C.ATTAQUE_ARME || 0.35) + ', arme ordinaire';
+			}
+			return '';
+		}
+		function pret() {
+			return choix === 'fuir' || (choix === 'offrir' && objet) || (choix === 'attaquer' && (objet || !objets('attaquer').length));
+		}
+		function maj() {
+			var t = calcul();
+			chances.hidden = !t;
+			$('span', chances).textContent = t;
+			bouton.disabled = !pret();
+			bouton.textContent = choix ? CHOIX_1740[choix].bouton : 'Choisir d’abord';
+			zone.placeholder = exemples[choix] || 'Choisissez d’abord ce que fait votre personnage.';
+		}
+		function afficherObjets() {
+			objet = null;
+			if (choix !== 'offrir' && choix !== 'attaquer') { zoneObjets.hidden = true; zoneObjets.innerHTML = ''; return; }
+			var liste = objets(choix);
+			var titre = choix === 'offrir'
+				? 'Votre offrande <span class="rc-note-1740">(le losange doré marque ce que ' + echapper(creature) + ' accepte)</span>'
+				: 'Avec quoi <span class="rc-note-1740">(losange doré : blesse ' + echapper(creature) + ' · losange vide : protège)</span>';
+			var html = '<span class="rc-petit-titre-1740">' + titre + '</span>';
+			if (!liste.length) {
+				html += '<p class="rc-note-1740">' + (choix === 'offrir' ? 'Votre inventaire est vide : il n’y a rien à offrir.' : 'Rien pour vous défendre : votre personnage attaquera à mains nues.') + '</p>';
+			} else {
+				html += '<div class="rc-objets-1740">' + liste.map(function (o, i) {
+					var marque = choix === 'offrir' ? (o.accepte ? '<span class="rc-tag-1740 dore" aria-hidden="true"></span>' : '')
+						: (o.blesse ? '<span class="rc-tag-1740 dore" aria-hidden="true"></span>' : o.role === 'protection' ? '<span class="rc-tag-1740 vide" aria-hidden="true"></span>' : '');
+					var aide = choix === 'offrir' ? (o.accepte ? creature + ' l’accepte' : creature + ' n’en veut pas')
+						: (o.blesse ? 'Arme qui blesse ' + creature : o.role === 'protection' ? 'Protection' : 'Arme ordinaire');
+					return '<button type="button" class="vp-objet-1740' + (choix === 'offrir' && !o.accepte ? ' non' : '') + '" data-i="' + i + '" aria-pressed="false" title="' + echapper(o.nom + ' : ' + aide) + '">'
+						+ marque + (o.quantite > 1 ? '<b>' + o.quantite + '</b>' : '') + svgObjet1740(o.icone, 32) + '<small>' + echapper(o.nom) + '</small></button>';
+				}).join('') + '</div>';
+			}
+			if (choix === 'attaquer') {
+				html += '<div class="rc-avert-1740">Blesser ' + echapper(creature) + ' fera monter le courroux du lieu.</div>';
+			}
+			zoneObjets.innerHTML = html;
+			zoneObjets.hidden = false;
+			$$('.rc-objets-1740 button', zoneObjets).forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					objet = liste[Number(btn.getAttribute('data-i'))];
+					$$('.rc-objets-1740 button', zoneObjets).forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+					erreur.textContent = '';
+					maj();
+				});
+			});
+		}
+		$$('.rc-choix-1740 button', b).forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				choix = btn.getAttribute('data-choix');
+				$$('.rc-choix-1740 button', b).forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+				erreur.textContent = '';
+				afficherObjets();
+				maj();
+			});
+		});
+		$$('.rc-outils-1740 button', b).forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var k = btn.getAttribute('data-bb');
+				var a = zone.selectionStart, z = zone.selectionEnd, v = zone.value;
+				var avant = k === 'guillemets' ? '« ' : '[' + k + ']';
+				var apres = k === 'guillemets' ? ' »' : '[/' + k + ']';
+				zone.value = v.slice(0, a) + avant + v.slice(a, z) + apres + v.slice(z);
+				zone.focus();
+				zone.setSelectionRange(a + avant.length, z + avant.length);
+				zone.dispatchEvent(new Event('input'));
+			});
+		});
+		bouton.addEventListener('click', function () {
+			if (!pret()) { return; }
+			var t = zone.value.trim();
+			if (!t) {
+				erreur.textContent = 'Écrivez d’abord votre réponse : la scène, jusqu’au moment où votre personnage agit.';
+				zone.focus();
+				return;
+			}
+			var detail = choix === 'fuir' ? 'Fuite' : choix === 'offrir' ? 'Offrande : ' + objet.nom
+				: objet ? 'Avec : ' + objet.nom : 'À mains nues';
+			var marque = location.origin + '/#choix-1740-' + choix + (objet ? '-' + encodeURIComponent(objet.id) : '');
+			var message = t + '\n\n[url=' + marque + ']' + detail + '[/url]';
+			bouton.disabled = true;
+			bouton.textContent = 'Envoi…';
+			posterReponse1740(sujet, message).then(function () {
+				try {
+					localStorage.removeItem(cle);
+					sessionStorage.setItem('reagi-1740-' + cleRencontre1740, '1');
+					sessionStorage.removeItem('lanternes-1740');
+				} catch (e) { /* rien */ }
+				location.href = '/viewtopic?t=' + sujet + '&view=newest';
+			}).catch(function (err) {
+				bouton.disabled = false;
+				maj();
+				erreur.textContent = 'La réponse n’a pas pu être publiée' + (err && err.message && !/formulaire|envoi/.test(err.message) ? ' : ' + err.message : '.') + ' Votre texte est gardé, réessayez dans un instant.';
+			});
+		});
+		lireConsequences1740(window._userdata && _userdata.user_id, function (v) {
+			$('.rc-conseq-1740', b).textContent = v || 'non précisées';
+		});
+		maj();
+	}
+
+	function initRencontres1740() {
+		habillerMarques1740();
+		var sujetPage = $('.post-1740') ? numeroSujet1740() : 0;
+		var aLister = $$('a.topictitle');
+		if (!sujetPage && !aLister.length) { return; }
+
+		// Sur un sujet qui contient une rencontre, la liste est toujours relue (la lanterne apparaît tout de suite)
+		var avecRencontre = !!sujetPage && liensMarque1740(document, 'rencontre-1740').length > 0;
+		lireLanternes1740(function (sujets) {
+			// Listes : la lanterne remplace le losange
+			aLister.forEach(function (lien) {
+				var m = /\/t(\d+)/.exec(lien.getAttribute('href') || '');
+				var x = m && sujets[m[1]];
+				if (!x || lien.previousElementSibling && lien.previousElementSibling.classList.contains('lanterne-1740')) { return; }
+				var los = lien.previousElementSibling;
+				if (los && los.classList.contains('marque-etat-1740')) { los.hidden = true; }
+				lien.parentNode.insertBefore(lanterne1740(x), lien);
+			});
+			// Haut du sujet : « Le Veilleur attend »
+			var x = sujetPage && sujets[sujetPage];
+			var marque = x && $('.marque-etat-1740.avec-nom-1740');
+			// Pas de marque sous le titre (état non lu dans le titre) : on en crée une
+			var titre = x && !marque ? $('h1.page-title') : null;
+			if (titre) {
+				marque = document.createElement('span');
+				marque.className = 'marque-etat-1740 avec-nom-1740';
+				marque.innerHTML = '<span>Le Veilleur attend</span>';
+				titre.parentNode.insertBefore(marque, titre.nextSibling);
+			}
+			if (marque && !marque.classList.contains('en-rencontre-1740')) {
+				marque.classList.add('en-rencontre-1740');
+				var svg = marque.querySelector(':scope > svg');
+				var nom = Array.prototype.filter.call(marque.children, function (c) { return c.nodeName === 'SPAN' && !c.classList.contains('moment-1740'); })[0];
+				var l = lanterne1740(x);
+				if (svg) { marque.replaceChild(l, svg); } else { marque.insertBefore(l, marque.firstChild); }
+				if (nom) { nom.textContent = 'Le Veilleur attend'; }
+				marque.title = texteAttente1740(x);
+			}
+		}, avecRencontre);
+
+		// Message de rencontre : le dernier du Veilleur dans la page
+		if (!sujetPage) { return; }
+		var liens = liensMarque1740(document, 'rencontre-1740').filter(function (a) { return a.closest('.post-1740'); });
+		if (!liens.length) { return; }
+		var zones = liens.map(habillerRencontre1740);
+		var zone = zones[zones.length - 1];
+		var postRencontre = liens[liens.length - 1] && zone.closest('.post-1740');
+		var uid = window._userdata && _userdata.session_logged_in ? parseInt(_userdata.user_id, 10) : 0;
+
+		// A-t-il déjà agi ? (sa réponse est peut-être déjà dans la page, ou vient d'être envoyée)
+		var dejaAgi = false;
+		// Mémoire propre à CETTE rencontre (n° du sujet + n° du message du Veilleur) : Forumactif peut redonner
+		// le numéro d'un sujet supprimé, et une ancienne réponse ne doit pas compter pour une nouvelle rencontre
+		cleRencontre1740 = sujetPage + '-' + (postRencontre && postRencontre.id || '');
+		try { dejaAgi = sessionStorage.getItem('reagi-1740-' + cleRencontre1740) === '1'; } catch (e) { /* rien */ }
+		var apres = false;
+		$$('.post-1740').forEach(function (p) {
+			if (p === postRencontre) { apres = true; return; }
+			if (apres && uid && auteurMessage1740(p).id === uid && $('.rc-marque-1740', p)) { dejaAgi = true; }
+		});
+
+		var url = urlVeilleur1740('action=rencontre&sujet=' + sujetPage + (uid ? '&membre=' + uid : ''));
+		if (!url || !window.fetch) { return; }
+		fetch(url).then(function (r) { return r.json(); }).then(function (info) {
+			if (!info || !info.ok || !info.enAttente) { return; }
+			var lieu = $('.rc-lieu-1740', zone);
+			if (lieu && info.niveau !== undefined) { lieu.textContent += ' · courroux du lieu ' + info.niveau + ' sur 5'; }
+			var estParticipant = (info.participants || []).some(function (p) { return p.id === uid; });
+			if ((info.agi || []).map(Number).indexOf(uid) !== -1) { dejaAgi = true; }
+			var peutAgir = !!uid && estParticipant && !dejaAgi;
+			var b = blocReaction1740(info, sujetPage, uid, peutAgir, dejaAgi && estParticipant);
+			zone.appendChild(b);
+			if (peutAgir) { brancherReaction1740(b, info, sujetPage); }
+		}).catch(function () { /* le Veilleur ne répond pas : le message reste tel quel */ });
+	}
+
 	function demarrer() {
 		document.documentElement.classList.add('theme-1740');
 		lireReglages();
@@ -4558,6 +5073,7 @@
 		initEtatsSujets();
 		if ($('.forum-tete-1740')) { initListe(); }
 		initJaugesCourroux();
+		initRencontres1740();
 		initVoirProfil();
 		initProfilFenetre();
 		initProgression();

@@ -111,6 +111,18 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 #accueil-1740 .jauge span.rempli:nth-child(9) { background: var(--courroux-9); }
 #accueil-1740 .jauge span.rempli:nth-child(10) { background: var(--courroux-10); }
 #accueil-1740 .jauge span.braise { animation: braise-1740 2.4s ease-in-out infinite; }
+/* Couleur de chaque case, reprise par la lueur de la dernière case remplie */
+#accueil-1740 .jauge span:nth-child(1), .jauge-lieu-1740 span:nth-child(1) { color: var(--courroux-1); }
+#accueil-1740 .jauge span:nth-child(2), .jauge-lieu-1740 span:nth-child(2) { color: var(--courroux-2); }
+#accueil-1740 .jauge span:nth-child(3), .jauge-lieu-1740 span:nth-child(3) { color: var(--courroux-3); }
+#accueil-1740 .jauge span:nth-child(4), .jauge-lieu-1740 span:nth-child(4) { color: var(--courroux-4); }
+#accueil-1740 .jauge span:nth-child(5), .jauge-lieu-1740 span:nth-child(5) { color: var(--courroux-5); }
+#accueil-1740 .jauge span:nth-child(6), .jauge-lieu-1740 span:nth-child(6) { color: var(--courroux-6); }
+#accueil-1740 .jauge span:nth-child(7), .jauge-lieu-1740 span:nth-child(7) { color: var(--courroux-7); }
+#accueil-1740 .jauge span:nth-child(8), .jauge-lieu-1740 span:nth-child(8) { color: var(--courroux-8); }
+#accueil-1740 .jauge span:nth-child(9), .jauge-lieu-1740 span:nth-child(9) { color: var(--courroux-9); }
+#accueil-1740 .jauge span:nth-child(10), .jauge-lieu-1740 span:nth-child(10) { color: var(--courroux-10); }
+
 #accueil-1740 .jauge.fremit { animation: fremit-1740 5s linear infinite; }
 
 /* Nouveautés + derniers écrits */

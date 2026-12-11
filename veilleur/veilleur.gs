@@ -135,6 +135,16 @@ function doGet(e) {
     }
     return reponse(lireProfil(membre));
   }
+  if (e && e.parameter && e.parameter.action === 'lanternes') {
+    return reponse({ ok: true, sujets: lanternes() });
+  }
+  if (e && e.parameter && e.parameter.action === 'rencontre') {
+    var sujet = parseInt(e.parameter.sujet, 10);
+    if (!(sujet > 0)) {
+      return reponse({ ok: false, erreur: 'Sujet inconnu.' });
+    }
+    return reponse(infoRencontre(sujet, parseInt(e.parameter.membre, 10) || 0));
+  }
   return reponse({ ok: false, erreur: 'Action inconnue.' });
 }
 
@@ -770,6 +780,9 @@ function deciderIntervention(sujet, lieu, reglages, pseudoVeilleur, historique) 
   if (sujet.etat === 'ferme') {
     return { raison: 'sujet fermé' };
   }
+  if (sujet.enAttente) {
+    return { raison: 'rencontre en attente de réactions' };
+  }
   // Nombre maximum d'interventions spontanées par sujet (les suites d'une rencontre ne comptent pas ici)
   var deja = historiqueDe(historique, sujet);
   var max = nombre(reglages.MAX_PAR_SUJET, 1);
@@ -883,8 +896,11 @@ function passage() {
     connecterVeilleur(jar);
 
     var pause = nombre(reglages.PAUSE_SECONDES, 30) * 1000;
+    // D'abord les rencontres qui attendent des réactions : mise à jour, et conclusion si tout le monde a agi
+    var dejaPoste = traiterRencontres(jar, pseudo, reglages);
     var historique = lireHistorique();
-    var dejaPoste = false;
+    var enAttente = {};
+    rencontresEnAttente().forEach(function (r) { enAttente[r.sujet] = true; });
 
     lireLieux().forEach(function (lieu) {
       var sujets = lireSousForum(lieu.id, jar);
@@ -892,6 +908,7 @@ function passage() {
       Logger.log(lieu.nom + ' (courroux ' + lieu.niveau + (lieu.special ? ', ' + lieu.special : '') + ') : ' +
         sujets.length + ' sujet(s)');
       sujets.forEach(function (s) {
+        s.enAttente = !!enAttente[s.id];
         var d = deciderIntervention(s, lieu, reglages, pseudo, historique);
         Logger.log('  · ' + s.id + ' « ' + s.titre + ' » [' + s.etat + ', ' + (s.moment || 'moment ?') + ', ' + s.dateDernier + ', ' +
           s.auteurDernier + '] → ' + (d.type ? d.type + (d.creature ? ' : ' + d.creature : '') : 'rien (' + d.raison + ')'));
@@ -906,7 +923,9 @@ function passage() {
         if (dejaPoste) {
           Utilities.sleep(pause);
         }
-        posterReponse(s.id, d.texte, jar);
+        // Une rencontre porte une marque que le forum reconnaît : il y ajoute le formulaire de réaction
+        var estRencontre = d.type === 'rencontre';
+        posterReponse(s.id, d.texte + (estRencontre ? '\n\n[url=' + URL_FORUM + '/#rencontre-1740]' + (d.creature || '⁂') + '[/url]' : ''), jar);
         dejaPoste = true;
         var ok = verifierPublication(lieu.id, s.id, pseudo, jar);
         Logger.log('    ' + (ok ? 'publié' : 'REFUSÉ par le forum (rien n\'a été inscrit comme publié)'));
@@ -914,6 +933,16 @@ function passage() {
           new Date(), s.id, lieu.id, lieu.nom, d.creature, d.type,
           ok ? 'posté' : 'refusé', lieu.niveau, lieu.niveau, d.protecteur || '', s.moment || '', s.titre
         ]);
+        if (ok && estRencontre) {
+          var col = colonnes(journal, COLONNES_REACTION, true);
+          var rang = journal.getLastRow();
+          var etat = etatRencontre(s.id, jar, pseudo);
+          journal.getRange(rang, col['Réaction'] + 1).setValue('en attente');
+          if (etat) {
+            journal.getRange(rang, col['Participants'] + 1).setValue(etat.participants.map(function (p) { return p + '=' + etat.noms[p]; }).join('; '));
+          }
+          enAttente[s.id] = true;
+        }
       });
     });
   } finally {
@@ -994,4 +1023,603 @@ function apercuTirage() {
       Logger.log('   ' + (moment || 'sans moment') + ' : ' + (detail || '—'));
     });
   });
+}
+
+// =====================================================================
+//  LE VEILLEUR — Étape 4 : réactions aux rencontres
+//  Une rencontre attend que chaque participant ait choisi (fuir, offrande,
+//  attaquer) et écrit sa réponse sur le forum. Quand tout le monde a agi, le
+//  Veilleur tire l'issue de chacun, poste sa conclusion et met la feuille
+//  à jour : inventaires, courroux du lieu, butin.
+//  Participants : les comptes qui ont posté dans le sujet avant la rencontre.
+// =====================================================================
+
+// Marques invisibles laissées dans les messages (liens vers « #… ») :
+//   rencontre du Veilleur : #rencontre-1740
+//   choix d'un joueur     : #choix-1740-fuir, #choix-1740-offrir-ID, #choix-1740-attaquer-ID
+//   conclusion            : #bilan-1740 (puis une liste), #butin-1740 (puis une liste)
+var COLONNES_REACTION = ['Réaction', 'Participants', 'Ont agi', 'Retirer', 'Conclusion'];
+var NIVEAUX_CONSEQUENCE = ['', 'légère', 'modérée', 'sérieuse', 'mortelle'];
+
+// ===== Préparation (à exécuter une fois, ne touche à rien de ce qui existe) =====
+function preparerEtape4() {
+  [['Rencontres', COLONNES_REACTION], ['Objets', ['Blesse', 'Nom avec article']], ['Créatures', ['Butin', 'Danger']]].forEach(function (x) {
+    var f = onglet(x[0]);
+    var col = colonnes(f, x[1], true);
+    SpreadsheetApp.flush();
+    Logger.log('Onglet « ' + f.getName() + ' » : ' + x[1].map(function (n) {
+      return n + ' en colonne ' + String.fromCharCode(65 + col[n]);
+    }).join(', '));
+  });
+  ajouterReglage('FUITE_BASE', 0.8, 'Chance de fuir quand le lieu est au courroux 0');
+  ajouterReglage('FUITE_PAR_NIVEAU', 0.1, 'Chance de fuite retirée par niveau de courroux');
+  ajouterReglage('OFFRANDE_ACCEPTEE', 0.9, 'Chance qu\'une offrande acceptée par la créature l\'apaise');
+  ajouterReglage('OFFRANDE_AUTRE', 0.4, 'Chance qu\'une autre offrande l\'apaise');
+  ajouterReglage('ATTAQUE_ARME_EFFICACE', 0.65, 'Chance de blesser avec une arme qui blesse cette créature (colonne Blesse des Objets)');
+  ajouterReglage('ATTAQUE_ARME', 0.35, 'Chance de blesser avec une arme ordinaire');
+  ajouterReglage('ATTAQUE_PROTECTION', 0.25, 'Chance de s\'en sortir en se défendant avec une protection (conséquence adoucie si ça tourne mal)');
+  ajouterReglage('ATTAQUE_SANS_RIEN', 0.1, 'Chance de s\'en sortir en attaquant à mains nues');
+  ajouterReglage('POIDS_CONSEQUENCES', '60, 28, 11, 1', 'Poids des conséquences légère, modérée, sérieuse, mortelle');
+  ajouterReglage('POIDS_CONSEQUENCES_INTENSE', '25, 30, 30, 15', 'Les mêmes poids pour une créature dont la colonne Danger dit « intense »');
+  ajouterReglage('CHANCE_BUTIN', 0.05, 'Chance qu\'une créature laisse un objet après une issue réussie');
+  Logger.log('Étape 4 prête : colonnes et réglages ajoutés.');
+}
+
+// Trouve (ou crée) des colonnes par leur nom d'en-tête. Renvoie { nom: index à partir de 0, ou -1 }
+function colonnes(feuille, noms, creer) {
+  var largeur = Math.max(1, feuille.getLastColumn());
+  var tete = feuille.getRange(1, 1, 1, largeur).getValues()[0].map(simplifier);
+  var r = {};
+  noms.forEach(function (n) {
+    var i = tete.indexOf(simplifier(n));
+    if (i === -1 && creer) {
+      while (tete.length && !tete[tete.length - 1] && tete.length > 1) { tete.pop(); }
+      i = tete.length;
+      feuille.getRange(1, i + 1).setValue(n);
+      tete.push(simplifier(n));
+    }
+    r[n] = i;
+  });
+  return r;
+}
+
+function indexTete(ligneTete, nom) {
+  return ligneTete.map(simplifier).indexOf(simplifier(nom));
+}
+
+// « 12, 15 » ou « 12=Erik; 15=Britta » → [12, 15]
+function idsDe(cellule) {
+  return (String(cellule === undefined || cellule === null ? '' : cellule).match(/\d+/g) || [])
+    .map(function (x) { return parseInt(x, 10); });
+}
+
+// ===== Lecture d'un sujet : auteurs, rencontre du Veilleur, choix des joueurs =====
+function lirePage(chemin, jar) {
+  var rep = UrlFetchApp.fetch(URL_FORUM + chemin, {
+    headers: { Cookie: enteteCookie(jar) },
+    followRedirects: true,
+    muteHttpExceptions: true
+  });
+  gererCookies(rep, jar);
+  return rep.getResponseCode() === 200 ? rep.getContentText() : '';
+}
+
+function pagesSujet(id, jar) {
+  var html = lirePage('/t' + id + '-', jar) || lirePage('/viewtopic?t=' + id, jar);
+  if (!html) { return []; }
+  var debuts = {};
+  var re = new RegExp('/t' + id + 'p(\\d+)-', 'g');
+  var m;
+  while ((m = re.exec(html))) { debuts[m[1]] = true; }
+  var pages = [html];
+  Object.keys(debuts).map(Number).filter(function (n) { return n > 0; })
+    .sort(function (a, b) { return a - b; })
+    .forEach(function (n) {
+      var h = lirePage('/t' + id + 'p' + n + '-', jar);
+      if (h) { pages.push(h); }
+    });
+  return pages;
+}
+
+// Tous les messages du sujet, dans l'ordre : { id, auteur (n° de membre), nom, rencontre, choix, objet }
+function messagesSujet(id, jar, pseudoVeilleur) {
+  var vus = {};
+  var liste = [];
+  var veilleur = simplifier(pseudoVeilleur);
+  pagesSujet(id, jar).forEach(function (html) {
+    // Un message commence à son conteneur : id="p123" (n'importe quelle balise),
+    // sinon à chaque bloc .post-1740 (le numéro est alors pris dans le lien « #p123 » du message)
+    var morceaux = html.split(/<[a-z]+[^>]*\sid="p(\d+)"/i);
+    if (morceaux.length < 3) {
+      morceaux = [''];
+      html.split(/<[a-z]+[^>]*class="[^"]*\bpost-1740\b/i).slice(1).forEach(function (b, k) {
+        var n = /#p(\d+)|[?&]p=(\d+)/.exec(b);
+        morceaux.push(n ? (n[1] || n[2]) : String(k + 1), b);
+      });
+    }
+    for (var i = 1; i < morceaux.length; i += 2) {
+      var idMsg = parseInt(morceaux[i], 10);
+      if (vus[idMsg]) { continue; }
+      vus[idMsg] = true;
+      var bloc = morceaux[i + 1] || '';
+      var a = /class="postprofile-name"[\s\S]*?<a[^>]*href="\/u(\d+)[^"]*"[^>]*>([\s\S]*?)<\/a>/.exec(bloc) ||
+        /<a[^>]*href="\/u(\d+)[^"]*"[^>]*>([\s\S]*?)<\/a>/.exec(bloc);
+      if (!a) { continue; }
+      var nom = decoderEntites(texteBrut(a[2]));
+      var sansCitations = bloc.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, '');
+      var c = /#choix-1740-(fuir|offrir|attaquer)(?:-([^"'&\s<]+))?/.exec(sansCitations);
+      var estVeilleur = !!veilleur && simplifier(nom) === veilleur;
+      liste.push({
+        id: idMsg,
+        auteur: parseInt(a[1], 10),
+        nom: nom,
+        veilleur: estVeilleur,
+        rencontre: estVeilleur && sansCitations.indexOf('#rencontre-1740') !== -1,
+        choix: c && !estVeilleur ? c[1] : '',
+        objet: c && c[2] ? decodeURIComponent(c[2]) : ''
+      });
+    }
+  });
+  return liste;
+}
+
+// État d'une rencontre dans un sujet : participants, choix de chacun
+function etatRencontre(idSujet, jar, pseudo) {
+  var msgs = messagesSujet(idSujet, jar, pseudo);
+  var iRencontre = -1;
+  msgs.forEach(function (m, i) { if (m.rencontre) { iRencontre = i; } });
+  if (iRencontre === -1) { return null; }
+  var participants = [];
+  var noms = {};
+  msgs.slice(0, iRencontre).forEach(function (m) {
+    if (m.veilleur || participants.indexOf(m.auteur) !== -1) { return; }
+    participants.push(m.auteur);
+    noms[m.auteur] = m.nom;
+  });
+  var choix = {};
+  msgs.slice(iRencontre + 1).forEach(function (m) {
+    if (m.choix && participants.indexOf(m.auteur) !== -1 && !choix[m.auteur]) {
+      choix[m.auteur] = { choix: m.choix, objet: m.objet, nom: m.nom };
+    }
+  });
+  return { participants: participants, noms: noms, choix: choix };
+}
+
+// Diagnostic : ce que le Veilleur lit dans un sujet (n° à changer au besoin)
+function testerLectureSujet() {
+  var jar = {};
+  connecterVeilleur(jar);
+  var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
+  var msgs = messagesSujet(SUJET_TEST, jar, pseudo);
+  Logger.log(msgs.length + ' message(s) lus dans le sujet ' + SUJET_TEST);
+  if (!msgs.length) {
+    // Diagnostic : ce que contient la page, pour ajuster la lecture
+    var rep = UrlFetchApp.fetch(URL_FORUM + '/t' + SUJET_TEST + '-', { headers: { Cookie: enteteCookie(jar) }, followRedirects: true, muteHttpExceptions: true });
+    var html = rep.getContentText();
+    Logger.log('Réponse du forum : code ' + rep.getResponseCode());
+    Logger.log('Page : ' + html.length + ' caractères · post-1740 : ' + (html.indexOf('post-1740') !== -1) +
+      ' · postprofile-name : ' + (html.indexOf('postprofile-name') !== -1) + ' · id="p… : ' + /\sid="p\d+"/.test(html));
+    var corps = html.indexOf('<body');
+    var i = html.indexOf('href="/u', corps);
+    Logger.log('class="post : ' + (html.indexOf('class="post') !== -1) + ' · version mobile : ' + /mobile/i.test(html.slice(0, corps)) +
+      ' · id du body : ' + ((/<body[^>]*id="([^"]*)"/.exec(html) || [])[1] || '(aucun)'));
+    Logger.log(i === -1 ? html.slice(corps, corps + 1500) : html.slice(Math.max(corps, i - 1200), i + 600));
+    // Même page, en se présentant comme un navigateur ordinaire
+    var rep2 = UrlFetchApp.fetch(URL_FORUM + '/t' + SUJET_TEST + '-', { headers: { Cookie: enteteCookie(jar), 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' }, followRedirects: true, muteHttpExceptions: true });
+    Logger.log('Avec un navigateur ordinaire : post-1740 : ' + (rep2.getContentText().indexOf('post-1740') !== -1));
+  }
+  msgs.forEach(function (m) {
+    Logger.log('  #' + m.id + ' · membre ' + m.auteur + ' · ' + m.nom + (m.veilleur ? ' (Veilleur)' : '') +
+      (m.rencontre ? ' · RENCONTRE' : '') + (m.choix ? ' · choix : ' + m.choix + (m.objet ? ' (' + m.objet + ')' : '') : ''));
+  });
+  Logger.log(JSON.stringify(etatRencontre(SUJET_TEST, jar, pseudo)));
+}
+
+// ===== Conséquences acceptées : champ « Conséquences » du profil =====
+// Seul le début compte : un champ de type liste peut aussi contenir toutes ses options
+function niveauConsequences(t) {
+  t = simplifier(decoderEntites(t || ''));
+  if (/^jusqu.a la mort/.test(t)) { return 4; }
+  if (/^serieu/.test(t)) { return 3; }
+  if (/^modere/.test(t)) { return 2; }
+  return 1;   // Légères, Aucun ou champ vide : le plus prudent
+}
+
+function consequencesDe(membre, jar) {
+  var html = lirePage('/u' + membre, jar);
+  var re = /<dl[^>]*class="vp-src-champ-1740"[^>]*>\s*<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g;
+  var m;
+  while ((m = re.exec(html))) {
+    if (simplifier(decoderEntites(texteBrut(m[1]))).indexOf('consequence') === 0) {
+      return niveauConsequences(texteBrut(m[2].replace(/<select[\s\S]*?<\/select>/gi, '').replace(/<option[\s\S]*?<\/option>/gi, '')));
+    }
+  }
+  return 1;
+}
+
+// ===== Objets et créatures =====
+function catalogueObjets() {
+  var f;
+  try { f = onglet('Objets'); } catch (e) { return {}; }
+  var v = f.getDataRange().getValues();
+  var iBlesse = indexTete(v[0], 'Blesse');
+  var iArticle = indexTete(v[0], 'Nom avec article');
+  var cat = {};
+  v.slice(1).forEach(function (l) {
+    var id = texte(l[0]);
+    if (!id) { return; }
+    cat[id] = {
+      id: id,
+      nom: texte(l[1]) || id,
+      article: iArticle === -1 ? '' : texte(l[iArticle]),
+      categorie: simplifier(l[2]),
+      icone: texte(l[3]),
+      accepte: listeMots(l[5]),
+      blesse: iBlesse === -1 ? [] : listeMots(l[iBlesse])
+    };
+  });
+  return cat;
+}
+
+function infoCreature(nom) {
+  var v = onglet('Créatures').getDataRange().getValues();
+  var iButin = indexTete(v[0], 'Butin');
+  var iDanger = indexTete(v[0], 'Danger');
+  for (var i = 1; i < v.length; i++) {
+    if (texte(v[i][1]) === nom) {
+      return {
+        butin: iButin === -1 ? [] : String(v[i][iButin] || '').split(',').map(function (x) { return x.trim(); }).filter(String),
+        intense: iDanger !== -1 && simplifier(v[i][iDanger]) === 'intense'
+      };
+    }
+  }
+  return { butin: [], intense: false };
+}
+
+function role(objet) {
+  if (!objet) { return ''; }
+  if (/^arme/.test(objet.categorie)) { return 'arme'; }
+  if (/^protection/.test(objet.categorie)) { return 'protection'; }
+  return objet.categorie;
+}
+
+// Chance de réussir, selon le choix, l'objet et le courroux
+function chanceReussite(choix, objet, creature, niveau, R) {
+  var c = simplifier(creature);
+  if (choix === 'fuir') {
+    return Math.max(0.05, nombre(R.FUITE_BASE, 0.8) - niveau * nombre(R.FUITE_PAR_NIVEAU, 0.1));
+  }
+  if (choix === 'offrir') {
+    if (!objet) { return 0.1; }
+    return objet.accepte.indexOf(c) !== -1 ? nombre(R.OFFRANDE_ACCEPTEE, 0.9) : nombre(R.OFFRANDE_AUTRE, 0.4);
+  }
+  if (!objet) { return nombre(R.ATTAQUE_SANS_RIEN, 0.1); }
+  if (role(objet) === 'protection') { return nombre(R.ATTAQUE_PROTECTION, 0.25); }
+  return objet.blesse.indexOf(c) !== -1 ? nombre(R.ATTAQUE_ARME_EFFICACE, 0.65) : nombre(R.ATTAQUE_ARME, 0.35);
+}
+
+// Gravité d'une conséquence (1 légère … 4 mortelle), jamais au-delà de ce que le profil accepte
+function tirerConsequence(choix, objet, niveau, intense, maxProfil, R) {
+  var poids = String(intense ? (R.POIDS_CONSEQUENCES_INTENSE || '25, 30, 30, 15') : (R.POIDS_CONSEQUENCES || '60, 28, 11, 1'))
+    .split(',').map(function (x) { return Math.max(0, nombre(x, 0)); });
+  var liste = [1, 2, 3, 4].map(function (n) { return { n: n, poids: poids[n - 1] || 0 }; }).filter(function (x) { return x.poids > 0; });
+  var g = liste.length ? choisirPondere(liste).n : 1;
+  if (g < 4) {
+    if (niveau >= 4) { g = Math.min(3, g + 1); }                          // lieu très courroucé : plus grave
+    if (choix === 'offrir') { g = Math.max(1, g - 1); }                   // une offrande ratée blesse moins
+    if (choix === 'attaquer' && role(objet) === 'protection') { g = Math.max(1, g - 1); }
+  }
+  return Math.min(g, maxProfil);
+}
+
+// {objet} dans un texte : « une plume de cygne » (colonne Nom avec article), sinon le nom en minuscule
+function nomDansTexte(o) {
+  if (!o) { return ''; }
+  return o.article || (o.nom.charAt(0).toLowerCase() + o.nom.slice(1));
+}
+
+function remplir(t, valeurs) {
+  return String(t).replace(/\{(creature|personnage|objet)\}/g, function (x, k) { return valeurs[k] || ''; });
+}
+
+// ===== Conclusion d'une rencontre =====
+// Renvoie { texte, delta, lignesInventaire, resume } sans rien écrire
+function conclureRencontre(ligne, etat, lieu, catalogue, inventaires, R, jar) {
+  var creature = ligne.creature;
+  var info = infoCreature(creature);
+  var niveau = lieu ? lieu.niveau : 0;
+  var morceaux = [];
+  var bilans = [];
+  var delta = 0;
+  var inv = [];
+  var resume = [];
+  var actifs = etat.participants.filter(function (p) { return ligne.retirer.indexOf(p) === -1; });
+
+  actifs.forEach(function (membre) {
+    var ch = etat.choix[membre];
+    var perso = ch.nom || etat.noms[membre] || '';
+    var objet = ch.objet && catalogue[ch.objet] ? catalogue[ch.objet] : null;
+    // L'objet doit être dans l'inventaire du membre ; sinon il agit sans rien
+    if (objet && !((inventaires[membre] || {})[objet.id] > 0)) { objet = null; }
+    var chance = chanceReussite(ch.choix, objet, creature, niveau, R);
+    var reussi = Math.random() < chance;
+    var types = {
+      fuir: ['Fuite réussie', 'Fuite ratée'],
+      offrir: ['Offrande acceptée', 'Offrande refusée'],
+      attaquer: ['Attaque réussie', 'Attaque ratée']
+    }[ch.choix];
+    var type = types[reussi ? 0 : 1];
+    var valeurs = { creature: creature, personnage: perso, objet: nomDansTexte(objet) };
+    var textesIssue = lireTextes(type, creature, lieu);
+    var lignes = [];
+    var issue = {
+      'Fuite réussie': perso + ' s\'échappe',
+      'Fuite ratée': 'La fuite échoue',
+      'Offrande acceptée': creature + ' s\'apaise',
+      'Offrande refusée': 'L\'offrande ne suffit pas',
+      'Attaque réussie': 'Le coup porte, ' + creature + ' s\'enfuit',
+      'Attaque ratée': 'L\'attaque échoue'
+    }[type];
+    if (textesIssue.length) { morceaux.push(remplir(auHasard(textesIssue), valeurs)); }
+    lignes.push('[*][b]Personnage :[/b] ' + perso);
+    lignes.push('[*][b]Issue :[/b] ' + issue);
+
+    if (!reussi) {
+      var max = consequencesDe(membre, jar);
+      var g = tirerConsequence(ch.choix, objet, niveau, info.intense, max, R);
+      var nomG = NIVEAUX_CONSEQUENCE[g];
+      var tc = lireTextes('Conséquence ' + nomG, creature, lieu);
+      if (tc.length) { morceaux.push(remplir(auHasard(tc), valeurs)); }
+      lignes.push('[*][b]Conséquence :[/b] ' + nomG.charAt(0).toUpperCase() + nomG.slice(1));
+      resume.push(perso + ' : ' + type + ', conséquence ' + nomG);
+    } else {
+      resume.push(perso + ' : ' + type);
+    }
+
+    // Inventaire : l'offrande est donnée ; une arme est perdue si l'attaque échoue
+    if (objet && (ch.choix === 'offrir' || (ch.choix === 'attaquer' && !reussi && role(objet) === 'arme'))) {
+      inv.push([membre, perso, objet.id, -1, ch.choix === 'offrir' ? 'Offrande' : 'Perdu', new Date(), 'Rencontre, sujet ' + ligne.sujet]);
+      lignes.push('[*][b]Inventaire :[/b] ' + objet.nom + ' −1' + (ch.choix === 'offrir' ? '' : ' (perdu)'));
+    }
+
+    // Courroux : une offrande qui apaise le fait baisser ; une attaque ou une fuite ratée le fait monter
+    if (type === 'Offrande acceptée') { delta -= 1; }
+    if (ch.choix === 'attaquer' || type === 'Fuite ratée') { delta += 1; }
+
+    bilans.push(lignes);
+
+    // Butin : rare, seulement après une issue réussie
+    if (reussi && info.butin.length && Math.random() < nombre(R.CHANCE_BUTIN, 0.05)) {
+      var idB = auHasard(info.butin);
+      var b = catalogue[idB];
+      if (b) {
+        var tb = lireTextes('Butin', creature, lieu);
+        var vb = { creature: creature, personnage: perso, objet: nomDansTexte(b) };
+        inv.push([membre, perso, b.id, 1, 'Butin', new Date(), creature + ', sujet ' + ligne.sujet]);
+        bilans.push({ butin: (tb.length ? remplir(auHasard(tb), vb) : creature + ' laisse tomber ' + vb.objet + '.'), ligne: '[*][b]Inventaire :[/b] ' + b.nom + ' +1' });
+        resume.push(perso + ' trouve ' + b.nom);
+      }
+    }
+  });
+
+  delta = Math.max(-1, Math.min(1, delta));
+  var apres = Math.max(0, Math.min(5, niveau + delta));
+  var ligneCourroux = '[*][b]Courroux du lieu :[/b] ' + (lieu ? lieu.nom : '') + ' : ' + niveau + (apres === niveau ? ', inchangé' : ' → ' + apres);
+
+  var url = URL_FORUM + '/#';
+  var bbcode = morceaux.join('\n\n') + '\n\n';
+  var listes = bilans.filter(function (b) { return !b.butin; });
+  bilans.forEach(function (b) {
+    if (b.butin) {
+      bbcode += '[url=' + url + 'butin-1740]⁂[/url][list][*]' + b.butin + '\n' + b.ligne + '[/list]\n';
+      return;
+    }
+    if (listes.length === 1) { b = b.concat([ligneCourroux]); }
+    bbcode += '[url=' + url + 'bilan-1740]⁂[/url][list]' + b.join('\n') + '[/list]\n';
+  });
+  if (listes.length !== 1) {
+    bbcode += '[url=' + url + 'bilan-1740]⁂[/url][list]' + ligneCourroux + '[/list]\n';
+  }
+  return { texte: bbcode.trim(), apres: apres, inventaire: inv, resume: resume.join(' · ') };
+}
+
+function inventairesParMembre() {
+  var r = {};
+  lignesDe('Inventaires').forEach(function (l) {
+    var m = parseInt(l[0], 10);
+    var id = texte(l[2]);
+    if (!m || !id) { return; }
+    var q = parseInt(l[3], 10);
+    r[m] = r[m] || {};
+    r[m][id] = (r[m][id] || 0) + (isNaN(q) ? 1 : q);
+  });
+  return r;
+}
+
+function changerCourroux(idLieu, niveau) {
+  var f = onglet('Lieux');
+  var v = f.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) {
+    if (parseInt(v[i][0], 10) === idLieu) {
+      f.getRange(i + 1, 4).setValue(niveau);
+      return;
+    }
+  }
+}
+
+// Rencontres qui attendent des réactions (lignes de l'onglet Rencontres)
+function rencontresEnAttente() {
+  var f = onglet('Rencontres');
+  var v = f.getDataRange().getValues();
+  var col = colonnes(f, COLONNES_REACTION, false);
+  if (col['Réaction'] === -1) { return []; }
+  var liste = [];
+  for (var i = 1; i < v.length; i++) {
+    if (simplifier(v[i][col['Réaction']]) !== 'en attente') { continue; }
+    liste.push({
+      rang: i + 1,
+      sujet: parseInt(v[i][1], 10),
+      lieuId: parseInt(v[i][2], 10),
+      lieu: texte(v[i][3]),
+      creature: texte(v[i][4]),
+      moment: texte(v[i][10]),
+      titre: texte(v[i][11]),
+      participants: texte(v[i][col['Participants']]),
+      agi: idsDe(v[i][col['Ont agi']]),
+      retirer: col['Retirer'] === -1 ? [] : idsDe(v[i][col['Retirer']])
+    });
+  }
+  return liste;
+}
+
+// À chaque passage : met à jour les rencontres en attente, et conclut celles où tout le monde a agi.
+// Renvoie true si le Veilleur a posté (pour respecter la pause anti-flood ensuite).
+function traiterRencontres(jar, pseudo, R) {
+  var attente = rencontresEnAttente();
+  if (!attente.length) { return false; }
+  var f = onglet('Rencontres');
+  var col = colonnes(f, COLONNES_REACTION, true);
+  var lieux = {};
+  lireLieux().forEach(function (l) { l.creatures = []; lieux[l.id] = l; });
+  var catalogue = catalogueObjets();
+  var inventaires = inventairesParMembre();
+  var pause = nombre(R.PAUSE_SECONDES, 30) * 1000;
+  var poste = false;
+
+  attente.forEach(function (ligne) {
+    var etat = etatRencontre(ligne.sujet, jar, pseudo);
+    if (!etat) {
+      Logger.log('Rencontre du sujet ' + ligne.sujet + ' : message du Veilleur introuvable, rien à faire.');
+      return;
+    }
+    var actifs = etat.participants.filter(function (p) { return ligne.retirer.indexOf(p) === -1; });
+    var ontAgi = actifs.filter(function (p) { return etat.choix[p]; });
+    f.getRange(ligne.rang, col['Participants'] + 1).setValue(etat.participants.map(function (p) { return p + '=' + etat.noms[p]; }).join('; '));
+    f.getRange(ligne.rang, col['Ont agi'] + 1).setValue(ontAgi.join('; '));
+    Logger.log('Rencontre du sujet ' + ligne.sujet + ' : ' + ontAgi.length + ' sur ' + actifs.length + ' ont agi');
+    if (!actifs.length) {
+      f.getRange(ligne.rang, col['Réaction'] + 1).setValue('annulée');
+      return;
+    }
+    if (ontAgi.length < actifs.length) { return; }
+
+    var lieu = lieux[ligne.lieuId] || null;
+    var c = conclureRencontre(ligne, etat, lieu, catalogue, inventaires, R, jar);
+    Logger.log('  → conclusion : ' + c.resume);
+    if (SIMULATION) {
+      Logger.log('    (simulation) ' + c.texte);
+      return;
+    }
+    if (poste) { Utilities.sleep(pause); }
+    posterReponse(ligne.sujet, c.texte, jar);
+    poste = true;
+    // Vérifié dans le sujet lui-même : son dernier message doit être celui du Veilleur
+    var apresEnvoi = messagesSujet(ligne.sujet, jar, pseudo);
+    var ok = apresEnvoi.length > 0 && apresEnvoi[apresEnvoi.length - 1].veilleur;
+    if (!ok) {
+      Logger.log('    REFUSÉ par le forum : la rencontre reste en attente.');
+      return;
+    }
+    var inv = onglet('Inventaires');
+    c.inventaire.forEach(function (r) { inv.appendRow(r); });
+    if (lieu && c.apres !== lieu.niveau) {
+      changerCourroux(lieu.id, c.apres);
+      lieu.niveau = c.apres;
+    }
+    f.getRange(ligne.rang, 9).setValue(c.apres);
+    f.getRange(ligne.rang, col['Réaction'] + 1).setValue('conclue');
+    f.getRange(ligne.rang, col['Conclusion'] + 1).setValue(new Date());
+    f.getRange(ligne.rang, 7).setValue('conclue · ' + c.resume);
+  });
+  return poste;
+}
+
+// ===== Pour le forum : lanternes et formulaire =====
+function lanternes() {
+  return rencontresEnAttente().map(function (l) {
+    // Participants : « 12=Erik; 15=Britta » → seulement les numéros de membres
+    var ids = l.participants.split(';').map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x > 0; });
+    var actifs = ids.filter(function (p) { return l.retirer.indexOf(p) === -1; });
+    return { sujet: l.sujet, agi: l.agi.filter(function (p) { return actifs.indexOf(p) !== -1; }).length, total: actifs.length };
+  });
+}
+
+function infoRencontre(sujet, membre) {
+  var l = rencontresEnAttente().filter(function (x) { return x.sujet === sujet; })[0];
+  if (!l) { return { ok: true, enAttente: false }; }
+  var niveau = 0;
+  lireLieux().forEach(function (x) { if (x.id === l.lieuId) { niveau = x.niveau; } });
+  var participants = l.participants.split(';').map(function (x) {
+    var m = /^\s*(\d+)\s*=\s*(.*)$/.exec(x);
+    return m ? { id: parseInt(m[1], 10), nom: m[2].trim() } : null;
+  }).filter(function (x) { return x && l.retirer.indexOf(x.id) === -1; });
+  var R = lireReglages();
+  var r = {
+    ok: true, enAttente: true, sujet: sujet, creature: l.creature, lieu: l.lieu, niveau: niveau, moment: l.moment,
+    participants: participants, agi: l.agi,
+    chances: {
+      FUITE_BASE: nombre(R.FUITE_BASE, 0.8), FUITE_PAR_NIVEAU: nombre(R.FUITE_PAR_NIVEAU, 0.1),
+      OFFRANDE_ACCEPTEE: nombre(R.OFFRANDE_ACCEPTEE, 0.9), OFFRANDE_AUTRE: nombre(R.OFFRANDE_AUTRE, 0.4),
+      ATTAQUE_ARME_EFFICACE: nombre(R.ATTAQUE_ARME_EFFICACE, 0.65), ATTAQUE_ARME: nombre(R.ATTAQUE_ARME, 0.35),
+      ATTAQUE_PROTECTION: nombre(R.ATTAQUE_PROTECTION, 0.25), ATTAQUE_SANS_RIEN: nombre(R.ATTAQUE_SANS_RIEN, 0.1)
+    },
+    objets: []
+  };
+  if (membre > 0) {
+    var cat = catalogueObjets();
+    var c = simplifier(l.creature);
+    var inv = inventairesParMembre()[membre] || {};
+    Object.keys(inv).forEach(function (id) {
+      if (!(inv[id] > 0)) { return; }
+      var o = cat[id] || { id: id, nom: id, categorie: '', icone: '', accepte: [], blesse: [] };
+      r.objets.push({
+        id: id, nom: o.nom, icone: o.icone, quantite: inv[id], role: role(o) || 'autre',
+        accepte: o.accepte.indexOf(c) !== -1, blesse: o.blesse.indexOf(c) !== -1
+      });
+    });
+  }
+  return r;
+}
+
+// Test : poste tout de suite une rencontre dans le sujet de test (SUJET_TEST), sans tirage.
+// La créature doit exister dans l'onglet Créatures ; son lieu est celui de sa ligne.
+var CREATURE_TEST = 'Ondine';
+function testerRencontre() {
+  var v = onglet('Créatures').getDataRange().getValues();
+  var idLieu = 0;
+  for (var i = 1; i < v.length; i++) {
+    if (texte(v[i][1]) === CREATURE_TEST) { idLieu = parseInt(v[i][0], 10); break; }
+  }
+  var lieu = lireLieux().filter(function (l) { return l.id === idLieu; })[0] || { id: idLieu, nom: '', niveau: 0, special: '' };
+  var textes = lireTextes('rencontre', CREATURE_TEST, lieu);
+  var t = textes.length ? auHasard(textes).replace(/\{creature\}/g, CREATURE_TEST) : 'Quelque chose bouge à la limite du regard. ' + CREATURE_TEST + ' est là.';
+  var jar = {};
+  connecterVeilleur(jar);
+  var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
+  var retour = posterReponse(SUJET_TEST, t + '\n\n[url=' + URL_FORUM + '/#rencontre-1740]' + CREATURE_TEST + '[/url]', jar);
+  if (retour === null) {
+    Logger.log('Le forum n\'a pas montré de formulaire de réponse au Veilleur dans le sujet ' + SUJET_TEST +
+      ' : vérifie qu\'il a le droit de répondre dans ce forum et que le sujet n\'est pas verrouillé. Rien n\'est noté dans la feuille.');
+    return;
+  }
+  var brut = texteBrut(retour);
+  var m = /(enregistr|flood|attendre|ne pouvez pas|permission|erreur|interdit)/i.exec(brut);
+  Logger.log('Réponse du forum après l\'envoi : ' + (m ? brut.slice(Math.max(0, m.index - 150), m.index + 250) : '(aucun message reconnu)'));
+  var verif = messagesSujet(SUJET_TEST, jar, pseudo);
+  if (!verif.length || !verif[verif.length - 1].veilleur) {
+    Logger.log('Le message du Veilleur n\'est pas dans le sujet : rien n\'est noté dans la feuille.');
+    return;
+  }
+  var journal = onglet('Rencontres');
+  journal.appendRow([new Date(), SUJET_TEST, lieu.id, lieu.nom, CREATURE_TEST, 'rencontre', 'posté (test)', lieu.niveau, lieu.niveau, '', '', '']);
+  var col = colonnes(journal, COLONNES_REACTION, true);
+  var rang = journal.getLastRow();
+  journal.getRange(rang, col['Réaction'] + 1).setValue('en attente');
+  var etat = etatRencontre(SUJET_TEST, jar, pseudo);
+  if (etat) {
+    journal.getRange(rang, col['Participants'] + 1).setValue(etat.participants.map(function (p) { return p + '=' + etat.noms[p]; }).join('; '));
+    Logger.log('Rencontre postée. Participants : ' + JSON.stringify(etat.noms));
+  } else {
+    Logger.log('Rencontre postée, mais le Veilleur ne retrouve pas son message dans le sujet : lance testerLectureSujet et envoie-moi le journal.');
+  }
 }

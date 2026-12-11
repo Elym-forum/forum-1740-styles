@@ -278,11 +278,12 @@ img.avatar-rond-1740 { width: 25px; height: auto; margin: 3px; padding: 0; borde
 @keyframes trace-1740 { from { stroke-dashoffset: 240; } to { stroke-dashoffset: 0; } }
 @keyframes trace-l-1740 { from { stroke-dashoffset: 340; } to { stroke-dashoffset: 0; } }
 @keyframes derive-1740 { 0% { transform: translate(-22%, 0); } 50% { transform: translate(0, -3%); } 100% { transform: translate(22%, 0); } }
+/* La dernière case remplie garde sa couleur de la jauge (vert, ocre ou rouge) et s'allume dans cette couleur */
 @keyframes braise-1740 {
-	0%, 100% { background: var(--courroux-6); box-shadow: 0 0 0 rgba(200, 110, 70, 0); }
-	35% { background: #A8573E; box-shadow: 0 0 6px rgba(200, 110, 70, 0.55); }
-	55% { background: #7E3F31; }
-	70% { background: #9C5440; box-shadow: 0 0 4px rgba(200, 110, 70, 0.4); }
+	0%, 100% { filter: brightness(1); box-shadow: 0 0 0 transparent; }
+	35% { filter: brightness(1.4); box-shadow: 0 0 6px currentColor; }
+	55% { filter: brightness(0.95); box-shadow: 0 0 2px currentColor; }
+	70% { filter: brightness(1.25); box-shadow: 0 0 4px currentColor; }
 }
 @keyframes fremit-1740 {
 	0%, 86%, 100% { transform: translate(0, 0); }

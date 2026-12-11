@@ -1,7 +1,7 @@
 /* ==========================================================================
    THÈME 1740 (© Elym) — feuille assemblée
    Ne pas modifier directement : elle est générée par outils/assembler.py
-   à partir de themes.css, base.css, entete.css, index.css, sujet.css, liste.css, lettres.css, membres.css, formulaires.css, secondaires.css, codes.css, lecture.css et profil.css.
+   à partir de themes.css, base.css, entete.css, index.css, sujet.css, liste.css, lettres.css, membres.css, formulaires.css, secondaires.css, codes.css, lecture.css, profil.css et rencontre.css.
    ========================================================================== */
 
 /* ---------- themes.css ---------- */
@@ -373,11 +373,12 @@ img.avatar-rond-1740 { width: 25px; height: auto; margin: 3px; padding: 0; borde
 @keyframes trace-1740 { from { stroke-dashoffset: 240; } to { stroke-dashoffset: 0; } }
 @keyframes trace-l-1740 { from { stroke-dashoffset: 340; } to { stroke-dashoffset: 0; } }
 @keyframes derive-1740 { 0% { transform: translate(-22%, 0); } 50% { transform: translate(0, -3%); } 100% { transform: translate(22%, 0); } }
+/* La dernière case remplie garde sa couleur de la jauge (vert, ocre ou rouge) et s'allume dans cette couleur */
 @keyframes braise-1740 {
-	0%, 100% { background: var(--courroux-6); box-shadow: 0 0 0 rgba(200, 110, 70, 0); }
-	35% { background: #A8573E; box-shadow: 0 0 6px rgba(200, 110, 70, 0.55); }
-	55% { background: #7E3F31; }
-	70% { background: #9C5440; box-shadow: 0 0 4px rgba(200, 110, 70, 0.4); }
+	0%, 100% { filter: brightness(1); box-shadow: 0 0 0 transparent; }
+	35% { filter: brightness(1.4); box-shadow: 0 0 6px currentColor; }
+	55% { filter: brightness(0.95); box-shadow: 0 0 2px currentColor; }
+	70% { filter: brightness(1.25); box-shadow: 0 0 4px currentColor; }
 }
 @keyframes fremit-1740 {
 	0%, 86%, 100% { transform: translate(0, 0); }
@@ -1170,6 +1171,18 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 #accueil-1740 .jauge span.rempli:nth-child(9) { background: var(--courroux-9); }
 #accueil-1740 .jauge span.rempli:nth-child(10) { background: var(--courroux-10); }
 #accueil-1740 .jauge span.braise { animation: braise-1740 2.4s ease-in-out infinite; }
+/* Couleur de chaque case, reprise par la lueur de la dernière case remplie */
+#accueil-1740 .jauge span:nth-child(1), .jauge-lieu-1740 span:nth-child(1) { color: var(--courroux-1); }
+#accueil-1740 .jauge span:nth-child(2), .jauge-lieu-1740 span:nth-child(2) { color: var(--courroux-2); }
+#accueil-1740 .jauge span:nth-child(3), .jauge-lieu-1740 span:nth-child(3) { color: var(--courroux-3); }
+#accueil-1740 .jauge span:nth-child(4), .jauge-lieu-1740 span:nth-child(4) { color: var(--courroux-4); }
+#accueil-1740 .jauge span:nth-child(5), .jauge-lieu-1740 span:nth-child(5) { color: var(--courroux-5); }
+#accueil-1740 .jauge span:nth-child(6), .jauge-lieu-1740 span:nth-child(6) { color: var(--courroux-6); }
+#accueil-1740 .jauge span:nth-child(7), .jauge-lieu-1740 span:nth-child(7) { color: var(--courroux-7); }
+#accueil-1740 .jauge span:nth-child(8), .jauge-lieu-1740 span:nth-child(8) { color: var(--courroux-8); }
+#accueil-1740 .jauge span:nth-child(9), .jauge-lieu-1740 span:nth-child(9) { color: var(--courroux-9); }
+#accueil-1740 .jauge span:nth-child(10), .jauge-lieu-1740 span:nth-child(10) { color: var(--courroux-10); }
+
 #accueil-1740 .jauge.fremit { animation: fremit-1740 5s linear infinite; }
 
 /* Nouveautés + derniers écrits */
@@ -6977,4 +6990,117 @@ html body#modernbb .vpf-fermer-1740:hover { border-color: var(--accent) !importa
 .vpf-attente-1740 { margin: 40px 0; text-align: center; font-style: italic; font-size: 16px; color: var(--texte-doux); }
 .vpf-contenu-1740 .vp-1740 { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .vpf-fenetre-1740 { animation: none; } }
+
+/* ---------- rencontre.css ---------- */
+/* ==========================================================================
+   RENCONTRES DU VEILLEUR (maquettes « Rencontre » et « Lanterne du Veilleur »)
+   ========================================================================== */
+
+/* ---------- Lanterne : remplace le losange pendant qu'une rencontre attend ---------- */
+/* La lueur est un halo rond derrière la lanterne (un filtre sur l'icône donnait un carré) */
+html body#modernbb .lanterne-1740 { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; padding: 0; border: 0; background: none; box-shadow: none; color: #C9A982; vertical-align: middle; }
+.lanterne-1740::before { content: ""; position: absolute; left: 50%; top: 50%; width: 200%; height: 200%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(227, 184, 104, 0.24) 0%, rgba(227, 184, 104, 0.08) 40%, rgba(227, 184, 104, 0) 66%); pointer-events: none; animation: lueur-lanterne-1740 4.2s ease-in-out infinite; }
+html body#modernbb .lanterne-1740 svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; filter: none; background: none; }
+.lanterne-1740 .flamme-1740 { fill: #E3B868; transform-box: fill-box; transform-origin: 50% 70%; animation: vacille-1740 2.6s ease-in-out infinite; }
+@keyframes lueur-lanterne-1740 { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.85; } }
+@keyframes vacille-1740 { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(0.9, 1.08); } 70% { transform: scale(1.06, 0.94); } }
+/* Listes : la lanterne fait la hauteur des capitales du titre (0,7 em, comme le losange), posée sur la ligne de base,
+   et commence au même endroit que l'icône du moment en dessous. Les titres restent alignés avec ceux qui ont un losange. */
+html body#modernbb .topic-title .lanterne-1740 { align-self: baseline; width: 0.415em; height: 0.7em; margin-right: 0.655em; }
+html body#modernbb .topic-title .lanterne-1740 svg { width: 100%; height: 100%; }
+html body#modernbb .topic-title .lanterne-1740::before { width: 1.6em; height: 1.6em; }
+.marque-etat-1740[hidden] { display: none !important; }
+/* Haut du sujet : « Le Veilleur attend · Nuit » */
+.marque-etat-1740.en-rencontre-1740 { color: #C9A982; }
+html body#modernbb .marque-etat-1740.avec-nom-1740 .lanterne-1740 { width: 11px; height: 18px; }
+html body#modernbb .marque-etat-1740.avec-nom-1740 .lanterne-1740 svg { width: 11px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .lanterne-1740::before, .lanterne-1740 .flamme-1740 { animation: none; } }
+
+/* ---------- Message de rencontre ---------- */
+.rc-zone-1740 { display: flex; flex-direction: column; gap: 22px; }
+/* Mêmes tailles que le texte des messages, quelle que soit la mise en forme du message */
+html body#modernbb .post-1740 .rc-zone-1740, html body#modernbb .post-1740 .rc-zone-1740 p { font-size: 16px; line-height: 1.6; }
+html body#modernbb .post-1740 .rc-zone-1740 .rc-note-1740, html body#modernbb .post-1740 .rc-marque-1740 .rc-note-1740, html body#modernbb .post-1740 .rc-butin-1740 .rc-note-1740 { font-size: 15px; line-height: 1.5; }
+.rc-bloc-1740 { margin: 4px 5px; }
+.rc-carte-1740 { display: flex; align-items: center; gap: 14px; padding: 0 0 14px; }
+.rc-los-1740 { flex: none; width: 26px; height: 26px; margin: 4px; transform: rotate(45deg); border: 1px solid #6E95AE; outline: 1px solid rgba(110, 149, 174, 0.35); outline-offset: 3px; }
+.rc-creature-1740 { font-family: 'Alegreya SC', serif; font-size: 18px; letter-spacing: 0.1em; color: var(--texte-clair, #E8E2D4); }
+.rc-note-1740 { font-size: 15px; font-style: italic; color: var(--texte-doux); }
+.rc-recit-1740 { font-size: 16px; line-height: 1.6; }
+.rc-petit-titre-1740 { font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.1em; color: var(--texte-doux); }
+.rc-petit-titre-1740 .rc-note-1740 { letter-spacing: 0; }
+.rc-intro-1740 { margin: 0 0 14px; }
+.rc-statut-1740 { margin: 14px 0 0; }
+
+/* Participants */
+.rc-participants-1740 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 16px; padding: 10px 16px; border: 1px solid var(--ligne); background: rgba(10, 9, 7, 0.55); }
+.rc-participant-1740 { color: var(--texte-clair, #E8E2D4); }
+.rc-fait-1740 { font-style: italic; color: #A9B08F; }
+
+/* Trois choix */
+.rc-choix-1740 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+html body#modernbb .rc-choix-1740 button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px 12px; border: 1px solid var(--ligne); background: rgba(10, 9, 7, 0.65) var(--img-grain); color: var(--texte); font-family: 'Alegreya', serif; font-size: 15px; text-align: center; cursor: pointer; transition: border-color 0.3s, background-color 0.3s; }
+html body#modernbb .rc-choix-1740 button:hover { border-color: var(--accent); }
+html body#modernbb .rc-choix-1740 button[aria-pressed="true"] { border-color: #C9CDB4; background: rgba(124, 132, 102, 0.14) var(--img-grain); }
+.rc-choix-1740 svg { color: #C9CDB4; }
+.rc-choix-1740 b { font-family: 'Alegreya SC', serif; font-weight: 400; font-size: 16px; letter-spacing: 0.1em; color: var(--texte-clair, #E8E2D4); }
+.rc-choix-1740 i { font-size: 15px; line-height: 1.35; color: var(--texte-doux); }
+
+/* Objets (offrande, arme ou protection) */
+.rc-objets-zone-1740 { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.rc-objets-zone-1740[hidden] { display: none; }
+.rc-objets-1740 { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+html body#modernbb .rc-objets-1740 button.vp-objet-1740 { cursor: pointer; font: inherit; color: inherit; }
+html body#modernbb .rc-objets-1740 button.vp-objet-1740.non { opacity: 0.45; }
+html body#modernbb .rc-objets-1740 button.vp-objet-1740[aria-pressed="true"] { opacity: 1; border-color: #C9CDB4; background: rgba(124, 132, 102, 0.14) var(--img-grain); }
+.rc-objets-1740 small { font-size: 15px; }
+.rc-tag-1740 { position: absolute; top: 8px; left: 8px; width: 6px; height: 6px; transform: rotate(45deg); }
+.rc-tag-1740.dore { background: #C9B27A; }
+.rc-tag-1740.vide { border: 1px solid #A9B08F; }
+
+/* Chances et avertissements */
+.rc-chances-1740 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--ligne); background: rgba(10, 9, 7, 0.55); }
+.rc-chances-1740[hidden] { display: none; }
+.rc-chances-1740 b { font-family: 'Alegreya SC', serif; font-weight: 400; font-size: 15px; letter-spacing: 0.1em; color: var(--texte-doux); }
+.rc-chances-1740 span { color: var(--texte-clair, #E8E2D4); }
+.rc-avert-1740 { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border: 1px solid rgba(184, 112, 90, 0.45); background: rgba(10, 9, 7, 0.55); font-size: 15px; font-style: italic; color: #CFC8B8; }
+.rc-avert-1740::before { content: ""; width: 6px; height: 6px; margin: 8px 0 0 3px; transform: rotate(45deg); background: #B8705A; }
+.rc-ecrire-1740 .rc-avert-1740 { border-color: var(--ligne-forte); }
+
+/* Réponse écrite */
+.rc-ecrire-1740 { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.rc-outils-1740 { display: flex; gap: 6px; padding: 6px; border: 1px solid var(--ligne); border-bottom: none; background: rgba(14, 13, 10, 0.55); }
+html body#modernbb .rc-outils-1740 button { width: 30px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2E2A22; background: none; font-family: 'Alegreya SC', serif; font-size: 15px; color: var(--texte-doux); cursor: pointer; }
+html body#modernbb .rc-outils-1740 button:hover { border-color: var(--accent); color: var(--texte); }
+html body#modernbb textarea.rc-reponse-1740 { display: block; width: 100%; box-sizing: border-box; min-height: 300px; padding: 14px 16px; border: 1px solid var(--ligne); background: rgba(10, 9, 7, 0.65); color: var(--texte); font-family: 'Alegreya', serif; font-size: 16px; line-height: 1.6; resize: none; overflow: hidden; }
+.rc-erreur-1740 { margin: 10px 0 0; font-size: 15px; font-style: italic; color: #C08A78; }
+.rc-erreur-1740:empty { display: none; }
+.rc-pied-1740 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.rc-conseq-1740 { font-style: normal; color: var(--texte-clair, #E8E2D4); }
+html body#modernbb button.rc-agir-1740 { padding: 9px 20px; border: 1px solid var(--accent); background: rgba(124, 132, 102, 0.16) var(--img-grain); color: var(--texte-clair, #E8E2D4); font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.08em; cursor: pointer; }
+html body#modernbb button.rc-agir-1740:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------- Réponse d'un joueur : le choix transmis ---------- */
+.rc-marque-1740 { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 10px 14px; border: 1px dashed var(--ligne-forte); background: rgba(10, 9, 7, 0.45); color: #C9CDB4; }
+.rc-marque-titre-1740 { font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.1em; color: var(--texte-clair, #E8E2D4); }
+
+/* ---------- Conclusion du Veilleur ---------- */
+.rc-effets-1740 { margin: 0; }
+.rc-effets-1740 > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px dotted var(--ligne); }
+.rc-effets-1740 > div:last-child { border-bottom: none; }
+.rc-effets-1740 dt { font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.08em; color: var(--texte-doux); }
+.rc-effets-1740 dd { margin: 0; color: var(--texte-clair, #E8E2D4); }
+.rc-hausse-1740 { color: #B8705A; }
+.rc-baisse-1740 { color: #A9B08F; }
+.post-1740 .rc-bloc-1740 + .rc-bloc-1740, .post-1740 .rc-butin-1740 { margin-top: 18px; }
+.rc-butin-1740 { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: center; margin: 18px 5px 4px; padding: 14px 16px; border: 1px solid rgba(201, 178, 122, 0.45); outline: 1px solid rgba(201, 178, 122, 0.18); outline-offset: 3px; background: rgba(10, 9, 7, 0.6) var(--img-grain); }
+.rc-butin-ic-1740 { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 1px solid #C9B27A; color: #C9B27A; transform: rotate(45deg); }
+.rc-butin-ic-1740 svg { transform: rotate(-45deg); fill: none; stroke: currentColor; stroke-width: 1.4; }
+.rc-butin-titre-1740 { font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.1em; color: #C9B27A; }
+.rc-butin-recit-1740 { font-style: italic; }
+
+@media (max-width: 700px) {
+	.rc-choix-1740 { grid-template-columns: minmax(0, 1fr); }
+	.rc-effets-1740 > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
 
