@@ -1164,3 +1164,26 @@ html body#modernbb .ecriture-1740 #postingbox fieldset.fields1 { grid-template-c
 
 /* Smileys affichés par le thème à partir de leur code */
 .content img.smiley-aff-1740 { display: inline; vertical-align: middle; }
+
+/* Visuel du membre sous le portrait, dans la fiche des messages : 200 px de large, hauteur libre */
+.visuel-msg-1740 { padding: 5px; border: 1px solid var(--ligne-forte); outline: 1px solid var(--ligne); outline-offset: 3px; background: var(--fond-nuit); }
+html body#modernbb .visuel-msg-1740 img { display: block; width: 200px; max-width: none; height: auto; border: none; filter: brightness(0.82) saturate(0.75) sepia(0.12); transition: filter 1.4s; }
+.post-1740:hover .visuel-msg-1740 img { filter: brightness(1) saturate(0.95) sepia(0); }
+
+/* Fiche des messages : chaque réponse passe sous son nom, dans un rectangle plus foncé */
+html body#modernbb .post-1740 .registre-1740 { gap: 10px; }
+html body#modernbb .post-1740 .champ-1740 { flex-direction: column; align-items: stretch; gap: 4px; padding: 0; border: none; text-align: left; }
+html body#modernbb .post-1740 .champ-1740 .champ-points { display: none; }
+html body#modernbb .post-1740 .champ-1740 .champ-nom { text-align: left; }
+html body#modernbb .post-1740 .champ-1740 .champ-valeur,
+html body#modernbb .post-1740 .champ-1740 .champ-valeur * { text-align: left !important; }
+html body#modernbb .post-1740 .champ-1740 .champ-valeur {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 6px 10px;
+	border: 1px solid var(--ligne);
+	background: rgba(10, 9, 7, 0.65) var(--img-grain);
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}

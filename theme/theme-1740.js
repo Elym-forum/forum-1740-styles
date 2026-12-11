@@ -1380,6 +1380,32 @@
 			a.title = a.textContent.trim();
 			a.textContent = /^arr/.test(t) ? 'Ne plus surveiller' : 'Surveiller';
 		});
+		// Fiche des messages : le champ Visuel devient l'image sous le portrait (200 px de large),
+		// et chaque champ garde son nom visible (Forumactif le perd quand le champ est obligatoire)
+		$$('.post-1740').forEach(function (post) {
+			$$('.champ-1740', post).forEach(function (ch) {
+				var nomEl = $('.champ-nom', ch);
+				var valEl = $('.champ-valeur', ch) || ch;
+				var nom = cleChamp1740(nomEl ? nomEl.textContent : '');
+				if (nom === 'visuel') {
+					var lien = $('a[href]', valEl);
+					var url = adresseSure1740(lien ? lien.getAttribute('href') : (valEl.textContent.match(/https?:\/\/\S+/) || [''])[0]);
+					var portrait = $('.fiche-portrait-1740', post);
+					if (url && portrait && !$('.visuel-msg-1740', post)) {
+						var v = document.createElement('div');
+						v.className = 'visuel-msg-1740';
+						v.innerHTML = '<img src="' + echapper(url) + '" alt="" loading="lazy">';
+						portrait.parentNode.insertBefore(v, portrait.nextSibling);
+					}
+					ch.remove();
+					return;
+				}
+				if (nomEl && nom && !$('.label > span', nomEl)) {
+					var propre = nomEl.textContent.replace(/[*:]/g, '').trim();
+					nomEl.innerHTML = '<span class="label"><span>' + echapper(propre) + '</span></span>';
+				}
+			});
+		});
 		$$('.post-1740 .topic-date').forEach(function (el) {
 			// Seul le premier n\u0153ud texte contient la date (le reste : votes éventuels)
 			var n = el.firstChild;
@@ -2462,12 +2488,7 @@
 			$('.vp-credits-texte-1740', vp).innerHTML = credits.map(echapper).join('<br>');
 			$('.vp-credits-1740', vp).hidden = false;
 		}
-		var nb = (champ('Messages').match(/\d[\d\s.,]*/) || [''])[0].replace(/[\s.,]/g, '');
-		if (nb) {
-			var lm = $('.vp-messages-1740', vp);
-			$('dd', lm).textContent = nb;
-			lm.hidden = false;
-		}
+		var nb = (champ('Messages').match(/\d[\d\s.,]*/) || [''])[0].replace(/[\s.,]/g, '');   // affiché dans « Sur le forum »
 		var contacts = $('.vp-contacts-1740', vp);
 		var ICONES = {
 			lettre: '<rect x="3" y="6" width="18" height="12"></rect><path d="M3 6l9 7 9-7"></path>',
@@ -2556,6 +2577,7 @@
 		var hrp = bloc('Sur le forum', lignesDl([
 			['Arrivée', champ('Date d inscription')],
 			['Dernière visite', visite ? visite.textContent.trim() : ''],
+			['Messages', nb],
 			['Conséquences', champ('Conséquences')]
 		]));
 		var prefs = lignes1740(champ('Préférences RP'));
