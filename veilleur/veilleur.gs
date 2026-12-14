@@ -160,8 +160,40 @@ function valeursDe(nomOnglet) {
   var f = null;
   try { f = onglet(nomOnglet); } catch (err) { return [[]]; }   // onglet absent : rien
   var v = f.getDataRange().getValues();
+  if (nomOnglet === 'Objets') { v = objetsEnOrdre(v); }
   if (MEMO_ONGLETS) { MEMO_ONGLETS[nomOnglet] = v; }
   return v;
+}
+
+// Onglet Objets : les colonnes sont retrouvées par leur titre, dans n'importe quel ordre,
+// puis remises dans l'ordre que le reste du script connaît.
+var ORDRE_OBJETS = ['ID objet', 'Nom', 'Catégorie', 'Icône', 'Description', 'Accepté par', 'Rare', 'Blesse', 'Nom avec article', 'Prix', 'Rareté'];
+var ALIAS_OBJETS = { 'ID objet': ['id', 'identifiant'], 'Nom avec article': ['particule', 'article', 'nom avec particule', 'avec article'], 'Icône': ['icone', 'image'] };
+function objetsEnOrdre(v) {
+  if (!v.length) { return v; }
+  var tete = v[0].map(simplifier);
+  var pris = {};
+  var ordre = ORDRE_OBJETS.map(function (nom, k) {
+    var s = simplifier(nom);
+    var i = tete.indexOf(s);
+    if (i === -1) {   // « ID » pour « ID objet », « Nom article » pour « Nom avec article »…
+      for (var j = 0; j < tete.length; j++) {
+        if (!pris[j] && tete[j] && tete[j] !== 'nom' && (s.indexOf(tete[j]) === 0 || tete[j].indexOf(s) === 0)) { i = j; break; }
+      }
+    }
+    if (i === -1 && ALIAS_OBJETS[nom]) {
+      ALIAS_OBJETS[nom].forEach(function (a) { if (i === -1 && tete.indexOf(a) !== -1 && !pris[tete.indexOf(a)]) { i = tete.indexOf(a); } });
+    }
+    if (i !== -1) { pris[i] = true; }
+    return i;
+  });
+  if (ordre[0] === -1) { ordre[0] = 0; pris[0] = true; }
+  var autres = [];
+  for (var j = 0; j < tete.length; j++) { if (!pris[j]) { autres.push(j); } }
+  return v.map(function (l, n) {
+    var ligne = ordre.map(function (i, k) { return i === -1 ? (n === 0 ? ORDRE_OBJETS[k] : '') : l[i]; });
+    return ligne.concat(autres.map(function (i) { return l[i]; }));
+  });
 }
 function lignesDe(nomOnglet) {
   return valeursDe(nomOnglet).slice(1);
@@ -1282,9 +1314,8 @@ function consequencesDe(membre, jar) {
 
 // ===== Objets et créatures =====
 function catalogueObjets() {
-  var f;
-  try { f = onglet('Objets'); } catch (e) { return {}; }
-  var v = f.getDataRange().getValues();
+  var v = valeursDe('Objets');
+  if (v.length < 2) { return {}; }
   var iBlesse = indexTete(v[0], 'Blesse');
   var iArticle = indexTete(v[0], 'Nom avec article');
   var cat = {};
@@ -1757,9 +1788,8 @@ function personnageDe(membre) {
 }
 
 function catalogueComptoir() {
-  var f;
-  try { f = onglet('Objets'); } catch (e) { return []; }
-  var v = f.getDataRange().getValues();
+  var v = valeursDe('Objets');
+  if (v.length < 2) { return []; }
   var iPrix = indexTete(v[0], 'Prix');
   var iRar = indexTete(v[0], 'Rareté');
   var iArt = indexTete(v[0], 'Nom avec article');
