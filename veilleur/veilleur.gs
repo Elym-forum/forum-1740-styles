@@ -138,6 +138,9 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.action === 'comptoir') {
     return reponse(infoComptoir(parseInt(e.parameter.membre, 10) || 0));
   }
+  if (e && e.parameter && e.parameter.action === 'almanach') {
+    return reponse(infoAlmanach());
+  }
   if (e && e.parameter && e.parameter.action === 'lanternes') {
     return reponse({ ok: true, sujets: lanternes() });
   }
@@ -213,7 +216,13 @@ function lireProfil(membre) {
 
 function lireProfilMemo(membre) {
   var de = function (l) { return parseInt(l[0], 10) === membre; };
-  var r = { ok: true, membre: membre, saison: lireReglages().SAISON || '' };
+  var R0 = lireReglages();
+  var r = { ok: true, membre: membre, saison: R0.SAISON || '', rappel: nombre(R0.RAPPEL_JOURS, 14) };
+  try {
+    var alm = lireAlmanach();
+    var ka = indexSaison(alm, new Date());
+    if (ka !== -1 && alm[ka + 1]) { r.finSaison = jourIso(alm[ka + 1].debut); }
+  } catch (err) { /* pas d'almanach */ }
 
   var catalogueA = {};
   lignesDe('Objets').forEach(function (l) { if (texte(l[0])) { catalogueA[texte(l[0])] = l; } });
@@ -952,6 +961,7 @@ function passage() {
     return;
   }
   try {
+    try { verifierAlmanach(); } catch (err) { Logger.log('Almanach : ' + err); }
     var reglages = lireReglages();
     var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
     var journal = onglet('Rencontres');
@@ -1141,7 +1151,7 @@ function colonnes(feuille, noms, creer) {
   noms.forEach(function (n) {
     var i = tete.indexOf(simplifier(n));
     if (i === -1 && creer) {
-      while (tete.length && !tete[tete.length - 1] && tete.length > 1) { tete.pop(); }
+      while (tete.length && !tete[tete.length - 1]) { tete.pop(); }   // onglet neuf : on commence en colonne A
       i = tete.length;
       feuille.getRange(1, i + 1).setValue(n);
       tete.push(simplifier(n));
@@ -1969,6 +1979,7 @@ function comptoir() {
       if (!connecte) { connecterVeilleur(jar); connecte = true; }
       ouvrirCarnets(forumCarnets, jar, pseudo, R);
       faits += traiterCarnets(forumCarnets, jar, pseudo, R, vus, cat, MAX_DEMANDES_PAR_PASSAGE - faits, faits > 0 ? pause : 0);
+      ecrireCarnetsEnAttente(jar, pseudo, R);
     }
   } finally {
     verrou.releaseLock();
@@ -2113,6 +2124,7 @@ function ajouterAuCarnet(sujet, e, jar, pseudo) {
   if (e.moment) { lignes.push('Moment : ' + e.moment); }
   lignes.push('Titre : ' + e.titre);
   if (e.resume) { lignes.push('Résumé : ' + e.resume); }
+  if (e.indice) { lignes.push('Indice : ' + e.indice); }
   if (e.lien) { lignes.push('Lien : ' + e.lien); }
   var bloc = '\n<div class="songe">' + lignes.join('\n') + '</div>';
   var m = /<div class="carnet-ame">[\s\S]*?<\/div>/i.exec(texteActuel);
@@ -2278,4 +2290,348 @@ function idsAcceptes(cellule) {
     if (l && ids.indexOf(texte(l[0])) === -1) { ids.push(texte(l[0])); }
   });
   return ids;
+}
+
+// =====================================================================
+//  LE VEILLEUR — Étape 7 : l'almanach
+//  Onglet Almanach : une ligne par saison (Saison, Année, Début = vraie date).
+//  La fin d'une saison est le début de la suivante. `planifierAlmanach` programme
+//  un seul passage, au début de la prochaine saison ; ce jour-là, `changementDeSaison`
+//  punit les oublis, garde le bilan, distribue les jetons, remet les offrandes
+//  à faire, ajuste le courroux, puis programme le passage suivant.
+//  Filet de sécurité : le passage horaire vérifie la date (`verifierAlmanach`).
+// =====================================================================
+
+var COLONNES_ALMANACH = ['Saison', 'Année', 'Début', 'Fêtes et coutumes', 'Commencée', 'Rencontres', 'Courroux', 'Offrandes', 'Oubliées'];
+var NOMS_SAISONS = { vinter: 'l\'hiver', var: 'le printemps', sommar: 'l\'été', host: 'l\'automne' };
+
+function preparerAlmanach() {
+  var f = onglet('Almanach', true);
+  colonnes(f, COLONNES_ALMANACH, true);
+  if (f.getLastRow() < 2) {
+    f.getRange(2, 1, 4, 3).setValues([
+      ['Vinter', 1740, new Date(2027, 0, 1)],
+      ['Vår', 1741, new Date(2027, 3, 1)],
+      ['Sommar', 1741, new Date(2027, 6, 1)],
+      ['Höst', 1741, new Date(2027, 9, 1)]
+    ]);
+  }
+  ajouterReglage('JETONS_SAISON', 3, 'Jetons ajoutés à chaque personnage au début d\'une saison');
+  ajouterReglage('HAUSSE_EMPRISE_OUBLI', 2, 'Emprise ajoutée quand l\'offrande du pacte n\'a pas été faite de la saison');
+  ajouterReglage('HAUSSE_RANCUNE_OUBLI', 3, 'Rancune ajoutée quand l\'offrande à un esprit n\'a pas été faite de la saison');
+  ajouterReglage('RAPPEL_JOURS', 14, 'Jours avant la fin de la saison où le profil rappelle les offrandes à faire');
+  onglet('Chronique', true);
+  colonnes(onglet('Chronique'), ['Date', 'Type', 'Personnages', 'Note', 'Genre'], true);
+  onglet('Carnets à écrire', true);
+  colonnes(onglet('Carnets à écrire'), ['Date', 'Carnet', 'Type', 'Moment', 'Titre', 'Résumé', 'Indice', 'Écrit'], true);
+  Logger.log('Almanach prêt : remplis les dates de l\'onglet Almanach (exemples à remplacer), puis lance planifierAlmanach.');
+}
+
+function dateDe(x) {
+  if (!x) { return null; }
+  if (Object.prototype.toString.call(x) === '[object Date]') { return isNaN(x.getTime()) ? null : x; }
+  var s = String(x).trim();
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) { return new Date(+m[1], +m[2] - 1, +m[3]); }
+  m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/.exec(s);   // jour/mois/année
+  if (m) { return new Date(+m[3], +m[2] - 1, +m[1]); }
+  return null;
+}
+
+function jourIso(d) {
+  return d ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
+}
+
+function lireAlmanach() {
+  var f;
+  try { f = onglet('Almanach'); } catch (e) { return []; }
+  var v = f.getDataRange().getValues();
+  if (v.length < 2) { return []; }
+  var c = {};
+  COLONNES_ALMANACH.forEach(function (n) { c[n] = indexTete(v[0], n); });
+  var lire = function (l, n) { return c[n] === -1 ? '' : l[c[n]]; };
+  return v.slice(1).map(function (l, i) {
+    return {
+      rang: i + 2,
+      saison: texte(lire(l, 'Saison')),
+      annee: texte(lire(l, 'Année')),
+      debut: dateDe(lire(l, 'Début')),
+      fetes: texte(lire(l, 'Fêtes et coutumes')),
+      commencee: dateDe(lire(l, 'Commencée')),
+      bilan: {
+        rencontres: texte(lire(l, 'Rencontres')), courroux: texte(lire(l, 'Courroux')),
+        offrandes: texte(lire(l, 'Offrandes')), oubliees: texte(lire(l, 'Oubliées'))
+      }
+    };
+  }).filter(function (s) { return s.saison && s.debut; }).sort(function (a, b) { return a.debut - b.debut; });
+}
+
+// Index de la saison en cours (la dernière dont le début est passé), ou -1
+function indexSaison(saisons, maintenant) {
+  var k = -1;
+  saisons.forEach(function (s, i) { if (s.debut.getTime() <= maintenant.getTime()) { k = i; } });
+  return k;
+}
+
+// À lancer après avoir rempli ou changé les dates : marque la saison en cours comme
+// commencée (sans rien punir ni distribuer) et programme le prochain changement.
+function planifierAlmanach() {
+  var saisons = lireAlmanach();
+  if (!saisons.length) { Logger.log('Onglet Almanach vide : lance preparerAlmanach, puis remplis les dates.'); return; }
+  var k = indexSaison(saisons, new Date());
+  var f = onglet('Almanach');
+  var c = colonnes(f, COLONNES_ALMANACH, true);
+  if (k !== -1) {
+    var s = saisons[k];
+    if (!s.commencee) { f.getRange(s.rang, c['Commencée'] + 1).setValue(new Date()); }
+    majReglage('SAISON', s.saison);
+    majReglage('ANNEE', s.annee);
+    Logger.log('Saison en cours : ' + s.saison + ' ' + s.annee + ', depuis le ' + jourIso(s.debut) + '.');
+  } else {
+    Logger.log('Aucune saison n\'a encore commencé.');
+  }
+  programmerProchaineSaison(saisons, k);
+}
+
+function programmerProchaineSaison(saisons, k) {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'changementDeSaison') { ScriptApp.deleteTrigger(t); }
+  });
+  var suivante = saisons[k + 1];
+  if (!suivante) { Logger.log('Pas de saison suivante dans l\'onglet Almanach : aucun passage programmé.'); return; }
+  ScriptApp.newTrigger('changementDeSaison').timeBased().at(suivante.debut).create();
+  Logger.log('Prochain changement : ' + suivante.saison + ' ' + suivante.annee + ', le ' + jourIso(suivante.debut) + '.');
+}
+
+function majReglage(cle, valeur) {
+  var f = onglet('Réglages');
+  var v = f.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) {
+    if (String(v[i][0]).trim() === cle) { f.getRange(i + 1, 2).setValue(valeur); return; }
+  }
+  f.appendRow([cle, valeur, cle === 'ANNEE' ? 'Année de la saison en cours (tenue par l\'almanach)' : '']);
+}
+
+// Filet de sécurité, appelé par le passage horaire : une seule lecture de l'onglet
+function verifierAlmanach() {
+  var saisons = lireAlmanach();
+  var k = indexSaison(saisons, new Date());
+  if (k > 0 && !saisons[k].commencee && saisons[k - 1].commencee) {
+    Logger.log('Almanach : le changement de saison n\'a pas eu lieu, le Veilleur le fait maintenant.');
+    changerDeSaison(saisons, k);
+  }
+}
+
+// Déclencheur programmé
+function changementDeSaison() {
+  var verrou = LockService.getScriptLock();
+  if (!verrou.tryLock(60000)) { Logger.log('Le Veilleur est occupé : le passage horaire fera le changement.'); return; }
+  try {
+    var saisons = lireAlmanach();
+    var k = indexSaison(saisons, new Date(Date.now() + 60 * 1000));   // une minute de marge
+    if (k === -1 || saisons[k].commencee) { Logger.log('Rien à changer.'); programmerProchaineSaison(saisons, k); return; }
+    changerDeSaison(saisons, k);
+  } finally {
+    verrou.releaseLock();
+  }
+}
+
+function changerDeSaison(saisons, k) {
+  var R = lireReglages();
+  var nouvelle = saisons[k];
+  var ancienne = k > 0 ? saisons[k - 1] : null;
+  var nomAncienne = ancienne ? ancienne.saison : (R.SAISON || '');
+  var f = onglet('Almanach');
+  var c = colonnes(f, COLONNES_ALMANACH, true);
+  // Marqué tout de suite : un second passage ne refera rien
+  f.getRange(nouvelle.rang, c['Commencée'] + 1).setValue(new Date());
+
+  var hEmprise = nombre(R.HAUSSE_EMPRISE_OUBLI, 2);
+  var hRancune = nombre(R.HAUSSE_RANCUNE_OUBLI, 3);
+  var jetons = nombre(R.JETONS_SAISON, 3);
+  var oublis = [];
+  var dues = 0, faites = 0;
+
+  // Personnages : offrande du pacte, emprise, jetons
+  var fp = onglet('Personnages');
+  var vp = fp.getDataRange().getValues();
+  var iCarnet = indexTete(vp[0], 'Carnet');
+  var carnets = {};
+  for (var i = 1; i < vp.length; i++) {
+    var membre = parseInt(vp[i][0], 10);
+    if (!(membre > 0)) { continue; }
+    if (iCarnet !== -1) { carnets[membre] = parseInt(vp[i][iCarnet], 10) || 0; }
+    var etat = texte(vp[i][8]);
+    if (etat && oui(vp[i][2])) {
+      dues++;
+      if (/^fait/i.test(etat)) { faites++; }
+      else {
+        var avant = Math.max(0, Math.min(10, parseInt(vp[i][7], 10) || 0));
+        vp[i][7] = Math.min(10, avant + hEmprise);
+        oublis.push({ membre: membre, nom: texte(vp[i][1]), cible: texte(vp[i][4]) || 'l\'entité du pacte', pacte: true, avant: avant, apres: vp[i][7] });
+      }
+    }
+    if (etat) { vp[i][8] = 'à faire'; }
+    vp[i][9] = Math.max(0, parseInt(vp[i][9], 10) || 0) + jetons;
+  }
+  if (vp.length > 1) { fp.getRange(2, 8, vp.length - 1, 3).setValues(vp.slice(1).map(function (l) { return [l[7], l[8], l[9]]; })); }
+
+  // Foyers : offrandes aux esprits, rancune
+  var ff = onglet('Foyers');
+  var vf = ff.getDataRange().getValues();
+  for (var j = 1; j < vf.length; j++) {
+    var etatF = texte(vf[j][6]);
+    if (!etatF || !texte(vf[j][2])) { continue; }
+    dues++;
+    if (/^fait/i.test(etatF)) { faites++; }
+    else {
+      var av = Math.max(0, Math.min(10, parseInt(vf[j][5], 10) || 0));
+      vf[j][5] = Math.min(10, av + hRancune);
+      oublis.push({ membre: parseInt(vf[j][0], 10), nom: texte(vf[j][1]), cible: texte(vf[j][2]), pacte: false, avant: av, apres: vf[j][5] });
+    }
+    vf[j][6] = 'à faire';
+  }
+  if (vf.length > 1) { ff.getRange(2, 6, vf.length - 1, 2).setValues(vf.slice(1).map(function (l) { return [l[5], l[6]]; })); }
+
+  // Courroux : la moitié des offrandes oubliées ou plus, il monte ; toutes faites, il baisse
+  var fl = onglet('Lieux');
+  var vl = fl.getDataRange().getValues();
+  var niveauGeneral = function () {
+    var n = 0, t = 0;
+    for (var a = 1; a < vl.length; a++) {
+      if (parseInt(vl[a][0], 10) > 0 && simplifier(vl[a][4]) !== 'non') { n++; t += Math.max(0, Math.min(5, parseInt(vl[a][3], 10) || 0)); }
+    }
+    return n ? Math.round(t / n * 2) : 0;
+  };
+  var courroxAvant = niveauGeneral();
+  var pas = dues ? (oublis.length / dues >= 0.5 ? 1 : oublis.length === 0 ? -1 : 0) : 0;
+  if (pas && vl.length > 1) {
+    for (var b = 1; b < vl.length; b++) {
+      if (parseInt(vl[b][0], 10) > 0) { vl[b][3] = Math.max(0, Math.min(5, (parseInt(vl[b][3], 10) || 0) + pas)); }
+    }
+    fl.getRange(2, 4, vl.length - 1, 1).setValues(vl.slice(1).map(function (l) { return [l[3]]; }));
+  }
+  var courrouxApres = niveauGeneral();
+
+  // Bilan de la saison qui se termine
+  if (ancienne) {
+    var nbR = 0, nbS = 0;
+    var debut = ancienne.debut.getTime(), fin = nouvelle.debut.getTime();
+    lignesDe('Rencontres').forEach(function (l) {
+      var d = dateDe(l[0]);
+      if (!d || d.getTime() < debut || d.getTime() >= fin || simplifier(l[6]) === 'refuse') { return; }
+      if (simplifier(l[5]) === 'rencontre') { nbR++; } else if (texte(l[5])) { nbS++; }
+    });
+    var noms = oublis.map(function (o) { return o.nom + ' envers ' + o.cible; });
+    var valeurs = {};
+    valeurs['Rencontres'] = nbR + (nbS ? ' · ' + nbS + ' signe' + (nbS > 1 ? 's' : '') : '');
+    valeurs['Courroux'] = courroxAvant + ' sur 10 → ' + courrouxApres;
+    valeurs['Offrandes'] = faites + ' faite' + (faites > 1 ? 's' : '') + ' sur ' + dues;
+    valeurs['Oubliées'] = noms.join(' ; ');
+    ['Rencontres', 'Courroux', 'Offrandes', 'Oubliées'].forEach(function (n) { f.getRange(ancienne.rang, c[n] + 1).setValue(valeurs[n] || ''); });
+  }
+
+  // Les oublis arrivent dans les carnets (écrits peu à peu par le comptoir)
+  var file = onglet('Carnets à écrire', true);
+  colonnes(file, ['Date', 'Carnet', 'Type', 'Moment', 'Titre', 'Résumé', 'Indice', 'Écrit'], true);
+  oublis.forEach(function (o) {
+    var carnet = carnets[o.membre];
+    if (!carnet) { return; }
+    var t = lireTextes(o.pacte ? 'Oubli pacte' : 'Oubli esprit', o.cible, null);
+    var v = { creature: o.cible, personnage: o.nom, objet: '' };
+    var recit = t.length ? remplir(auHasard(t), v) : (o.cible + ' a attendu toute la saison. Rien n\'est venu. Quelque chose, dans la maison, s\'en souvient.');
+    file.appendRow([new Date(), carnet, 'Rêve', nomAncienne, o.cible + ' attendait son offrande',
+      (o.pacte ? 'Emprise ' : 'Rancune ') + o.avant + ' → ' + o.apres + '. ' + recit,
+      'L\'offrande de ' + nomAncienne + ' n\'a pas été faite.', '']);
+  });
+
+  majReglage('SAISON', nouvelle.saison);
+  majReglage('ANNEE', nouvelle.annee);
+  Logger.log('Nouvelle saison : ' + nouvelle.saison + ' ' + nouvelle.annee + ' · ' + oublis.length + ' oubli(s), ' + faites + ' offrande(s) faite(s) sur ' + dues + ', courroux ' + courroxAvant + ' → ' + courrouxApres + ', ' + jetons + ' jeton(s) chacun.');
+  programmerProchaineSaison(saisons, k);
+}
+
+// Le comptoir écrit les entrées en attente (deux au plus par passage, à cause de la pause anti-flood)
+function ecrireCarnetsEnAttente(jar, pseudo, R) {
+  var f;
+  try { f = onglet('Carnets à écrire'); } catch (e) { return; }
+  var v = f.getDataRange().getValues();
+  var c = {};
+  ['Carnet', 'Type', 'Moment', 'Titre', 'Résumé', 'Indice', 'Écrit'].forEach(function (n) { c[n] = indexTete(v[0], n); });
+  if (c['Écrit'] === -1) { return; }
+  var faits = 0;
+  for (var i = 1; i < v.length && faits < 2; i++) {
+    if (texte(v[i][c['Écrit']]) || !(parseInt(v[i][c['Carnet']], 10) > 0)) { continue; }
+    Utilities.sleep(nombre(R.PAUSE_SECONDES, 30) * 1000);
+    var ok = ajouterAuCarnet(parseInt(v[i][c['Carnet']], 10), {
+      type: texte(v[i][c['Type']]) || 'Rêve', moment: texte(v[i][c['Moment']]), titre: texte(v[i][c['Titre']]),
+      resume: texte(v[i][c['Résumé']]), indice: c['Indice'] === -1 ? '' : texte(v[i][c['Indice']])
+    }, jar, pseudo);
+    f.getRange(i + 1, c['Écrit'] + 1).setValue(ok ? new Date() : 'échec');
+    faits++;
+  }
+}
+
+// /exec?action=almanach : saisons, créatures de la saison, bilan, fêtes
+function infoAlmanach() {
+  var R = lireReglages();
+  var saisons = lireAlmanach();
+  var k = indexSaison(saisons, new Date());
+  var r = { ok: true, rappel: nombre(R.RAPPEL_JOURS, 14), debutSaison: {
+    jetons: nombre(R.JETONS_SAISON, 3), emprise: nombre(R.HAUSSE_EMPRISE_OUBLI, 2), rancune: nombre(R.HAUSSE_RANCUNE_OUBLI, 3) } };
+  if (k === -1) {
+    r.saison = R.SAISON || ''; r.annee = R.ANNEE || '';
+    r.fr = NOMS_SAISONS[simplifier(r.saison)] || '';
+    r.saisons = []; r.rode = []; r.bilan = null; r.fetes = '';
+    return r;
+  }
+  var s = saisons[k];
+  r.saison = s.saison; r.annee = s.annee; r.fr = NOMS_SAISONS[simplifier(s.saison)] || '';
+  r.debut = jourIso(s.debut);
+  r.fin = saisons[k + 1] ? jourIso(saisons[k + 1].debut) : '';
+  r.fetes = s.fetes;
+  var de = Math.max(0, k - 1);
+  var liste = saisons.slice(de, de + 4);
+  r.saisons = liste.map(function (x) {
+    var i = saisons.indexOf(x);
+    return { saison: x.saison, annee: x.annee, fr: NOMS_SAISONS[simplifier(x.saison)] || '', debut: jourIso(x.debut),
+      fin: saisons[i + 1] ? jourIso(saisons[i + 1].debut) : '', etat: i < k ? 'passee' : i === k ? 'actuelle' : 'avenir' };
+  });
+  var prec = k > 0 ? saisons[k - 1] : null;
+  r.bilan = prec && (prec.bilan.rencontres || prec.bilan.offrandes) ? { saison: prec.saison, annee: prec.annee,
+    rencontres: prec.bilan.rencontres, courroux: prec.bilan.courroux, offrandes: prec.bilan.offrandes,
+    oubliees: prec.bilan.oubliees ? prec.bilan.oubliees.split(/\s*;\s*/) : [] } : null;
+  r.precedente = prec ? prec.saison : '';
+  // Chronique : décès, naissances, mariages, départs, arrivées de la saison passée
+  r.evenements = [];
+  if (prec) {
+    try {
+      var fc = onglet('Chronique');
+      var vc = fc.getDataRange().getValues();
+      var cc = {};
+      ['Date', 'Type', 'Personnages', 'Note', 'Genre'].forEach(function (n) { cc[n] = indexTete(vc[0], n); });
+      vc.slice(1).forEach(function (l) {
+        var d = dateDe(l[cc['Date']]);
+        if (!d || d.getTime() < prec.debut.getTime() || d.getTime() >= s.debut.getTime() || !texte(l[cc['Personnages']])) { return; }
+        r.evenements.push({ date: jourIso(d), type: texte(l[cc['Type']]), personnages: texte(l[cc['Personnages']]),
+          note: cc['Note'] === -1 ? '' : texte(l[cc['Note']]), genre: cc['Genre'] === -1 ? '' : texte(l[cc['Genre']]) });
+      });
+      r.evenements.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    } catch (err) { /* pas d'onglet Chronique */ }
+  }
+  // Créatures qu'on ne croise qu'en certaines saisons, dont celle-ci
+  var lieux = {};
+  lignesDe('Lieux').forEach(function (l) { lieux[parseInt(l[0], 10)] = texte(l[1]); });
+  var parNom = {};
+  var cle = simplifier(s.saison);
+  lignesDe('Créatures').forEach(function (l) {
+    var nom = texte(l[1]);
+    var saisonsC = String(l[7] || '').split(/\s*[,;]\s*/).map(simplifier).filter(String);
+    if (!nom || simplifier(l[3]) === 'non' || simplifier(l[4]) === 'quete' || saisonsC.indexOf(cle) === -1) { return; }
+    var x = parNom[nom] = parNom[nom] || { nom: nom, lieux: [], moments: texte(l[6]) || texte(l[5]) };
+    var lieu = lieux[parseInt(l[0], 10)];
+    if (lieu && x.lieux.indexOf(lieu) === -1) { x.lieux.push(lieu); }
+  });
+  r.rode = Object.keys(parNom).map(function (n) { return parNom[n]; });
+  return r;
 }

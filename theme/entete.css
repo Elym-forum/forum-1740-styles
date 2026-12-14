@@ -453,3 +453,6 @@ body#modernbb #panneau-comptes-1740 .pc-formulaire input:focus { outline: 1px so
 #panneau-comptes-1740 .pc-avertissement { margin: 0; padding: 0 16px 12px; font-size: 15px; font-style: italic; color: var(--texte-doux); }
 #panneau-comptes-1740 .pc-etat { margin: 0; padding: 0 16px; font-size: 15px; color: var(--ocre-doux); }
 #panneau-comptes-1740 .pc-etat:not(:empty) { padding: 10px 16px; border-top: 1px dotted var(--ligne); }
+
+/* Almanach : pastille du changement de saison */
+#barre-1740 .sceau.point-1740 { min-width: 10px; width: 10px; height: 10px; padding: 0; right: 5px; top: 5px; font-size: 0; }

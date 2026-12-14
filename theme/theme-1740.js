@@ -2784,7 +2784,6 @@
 				try { localStorage.removeItem(cleAttente); } catch (e) { /* rien */ }
 				return;
 			}
-			if (!c.accepte.length) { return; }
 			var mesure = $$('.vp-mesure-1740[data-offrande]', vp).filter(function (m) { return m.getAttribute('data-offrande') === c.cle; })[0];
 			if (!mesure) { return; }
 			var etat = $('.vp-afaire-1740', mesure);
@@ -2795,6 +2794,15 @@
 				if (etat) { etat.textContent = 'en attente du Veilleur'; etat.className = 'vp-attente-1740'; etat.title = 'Offrande déposée : ' + attente.objet.toLowerCase() + '. Le Veilleur passe dans les 5 à 10 minutes.'; }
 				return;
 			}
+			// Rappel de l'almanach : la fin de la saison approche
+			var jours = d.finSaison ? joursAvant1740(d.finSaison) : -1;
+			if (jours >= 0 && jours <= (d.rappel || 14)) {
+				var rappel = document.createElement('p');
+				rappel.className = 'vp-rappel-1740';
+				rappel.textContent = jours <= 1 ? 'Dernier jour pour l\u2019offrande de ' + d.saison + '.' : 'Il reste ' + jours + ' jours pour l\u2019offrande de ' + d.saison + '.';
+				mesure.parentNode.insertBefore(rappel, mesure.nextSibling);
+			}
+			if (!c.accepte.length) { return; }
 			var bouton = document.createElement('button');
 			bouton.type = 'button';
 			bouton.className = 'vp-offrir-1740';
@@ -2868,6 +2876,246 @@
 			});
 		});
 		return b;
+	}
+
+	/* ---------- Almanach : boîte « Période de jeu actuelle » de l'accueil et fenêtre ----------
+	   Lu dans l'onglet Almanach du Veilleur (/exec?action=almanach), gardé 10 minutes. */
+	var SAISONS_SVG_1740 = {
+		vinter: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"></path><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.4 10.4l3.4-.9-.9-3.4M20.6 13.6l-3.4.9.9 3.4M5.9 17.9l.9-3.4-3.4-.9M18.1 6.1l-.9 3.4 3.4.9"></path>',
+		var: '<path d="M12 22V11"></path><path d="M12 16c-3 0-5-2-5-5 3 0 5 2 5 5zM12 14c2.5 0 4-1.6 4-4-2.5 0-4 1.6-4 4z"></path><circle cx="12" cy="6" r="1.4"></circle><path d="M12 4.6c0-1.6 1-2.6 0-2.6s0 1 0 2.6M13.3 5.6c1.4-.6 2.6-.2 2 .7s-1.3 0-2 .4M10.7 5.6c-1.4-.6-2.6-.2-2 .7s1.3 0 2 .4M11 7.2c-.8 1.2-.6 2.4.3 2M13 7.2c.8 1.2.6 2.4-.3 2"></path>',
+		sommar: '<circle cx="12" cy="12" r="4.2"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path><path d="M10.5 11.2h.01M13.5 11.2h.01M10.6 13.4c.8.6 2 .6 2.8 0"></path>',
+		host: '<path d="M5 19C4 11 9 5 19 4c1 9-5 15-14 15z"></path><path d="M5 19l9-10M8.5 15l-.5-3M11 12.2l2.6.3M10 13.4l-1.6-3.6M12.4 10.6l3 .2"></path><path d="M5 19l-2 2"></path>'
+	};
+	var MOIS_COURTS_1740 = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+	function cleSaison1740(nom) { return String(nom || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+	function dateIso1740(iso) {
+		var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+		return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+	}
+	// Jours entiers avant une date (« encore 76 jours ») ; -1 si inconnue ou passée
+	function joursAvant1740(iso) {
+		var d = dateIso1740(iso);
+		if (!d) { return -1; }
+		var n = Math.ceil((d.getTime() - Date.now()) / 86400000);
+		return n < 0 ? -1 : n;
+	}
+	function dateCourteJour1740(d) { return (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS_COURTS_1740[d.getMonth()]; }
+	// « 1er déc. · 28 févr. » : la fin est la veille du début de la saison suivante
+	function datesSaison1740(debut, fin) {
+		var a = dateIso1740(debut), b = dateIso1740(fin);
+		if (!a) { return ''; }
+		if (!b) { return 'dès le ' + dateCourteJour1740(a); }
+		b = new Date(b.getFullYear(), b.getMonth(), b.getDate() - 1);
+		return dateCourteJour1740(a) + ' · ' + dateCourteJour1740(b);
+	}
+	function texteJours1740(n) { return n < 0 ? '' : n === 0 ? 'dernier jour' : 'encore ' + n + ' jour' + (n > 1 ? 's' : ''); }
+
+	// Événements de la chronique : formule selon le type et le genre (inclusif si non précisé)
+	var EVTS_1740 = {
+		deces: { c: '#B8705A', ic: '<path d="M9 11h6v9H9z"></path><path d="M12 11V8"></path><path d="M12 6c-1-1 0-2-1-3M14 5c-.6-.8.2-1.6-.6-2.4"></path>', f: ['s’est éteint', 's’est éteinte', 's’est éteint·e'], p: ['se sont éteints', 'se sont éteintes', 'se sont éteint·es'] },
+		naissance: { c: 'var(--accent-clair)', ic: '<path d="M12 21v-9"></path><path d="M12 12c-3 0-5-2-5-5 3 0 5 2 5 5zM12 12c3 0 5-2 5-5-3 0-5 2-5 5z"></path>', f: ['est né', 'est née', 'est né·e'], p: ['sont nés', 'sont nées', 'sont né·es'] },
+		mariage: { c: '#C9B27A', ic: '<circle cx="9.5" cy="13" r="4.5"></circle><circle cx="14.5" cy="13" r="4.5"></circle><path d="M11 5l1 2 1-2"></path>', f: ['s’est marié', 's’est mariée', 's’est marié·e'], p: ['se sont unis', 'se sont unies', 'se sont uni·es'] },
+		depart: { c: 'var(--texte-doux)', ic: '<path d="M4 20h7l3-7 6-6"></path><path d="M15 7h5v5"></path>', f: ['a quitté Skuggfors', 'a quitté Skuggfors', 'a quitté Skuggfors'], p: ['ont quitté Skuggfors', 'ont quitté Skuggfors', 'ont quitté Skuggfors'] },
+		arrivee: { c: 'var(--accent-clair)', ic: '<path d="M6 20V9l6-4 6 4v11"></path><path d="M10 20v-5h4v5"></path>', f: ['est arrivé à Skuggfors', 'est arrivée à Skuggfors', 'est arrivé·e à Skuggfors'], p: ['sont arrivés à Skuggfors', 'sont arrivées à Skuggfors', 'sont arrivé·es à Skuggfors'] }
+	};
+	function evenement1740(e) {
+		var cle = cleSaison1740(e.type).replace(/[^a-z]/g, '');
+		cle = /^dec/.test(cle) ? 'deces' : /^nai/.test(cle) ? 'naissance' : /^mar/.test(cle) ? 'mariage' : /^dep/.test(cle) ? 'depart' : /^arr/.test(cle) ? 'arrivee' : '';
+		var t = EVTS_1740[cle];
+		var noms = e.personnages || '';
+		var pluriel = /\s(et|&)\s|,/.test(noms);
+		var g = cleSaison1740(e.genre);
+		var k = /^(femme|f|elle)/.test(g) ? 1 : /^(homme|h|il)/.test(g) ? 0 : 2;
+		var quoi = t ? (pluriel ? t.p : t.f)[k] : String(e.type || '').toLowerCase();
+		var c = t ? t.c : 'var(--accent-clair)';
+		return '<div class="vp-carte-1740"><span class="vp-los-1740" style="color:' + c + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(-45deg)">' + (t ? t.ic : '') + '</svg></span>'
+			+ '<div><div><b>' + echapper(noms) + '</b></div><div class="vp-note-1740"><span class="alm-evt-quoi-1740" style="color:' + c + '">' + echapper(quoi) + '</span>' + (e.note ? ' · ' + echapper(e.note) : '') + '</div></div></div>';
+	}
+
+	function initAlmanach1740() {
+		var boite = $('#accueil-1740 .periode');
+		var barre = $('#barre-1740');
+		if ((!boite && !barre) || !window.fetch) { return; }
+		var cle = 'almanach-1740';
+		var donnees = null;
+		var bouton = null;
+		function cleVue(d) { return d.saison + ' ' + (d.annee || ''); }
+		function ouvrir(retour) {
+			if (!donnees) { return; }
+			try { localStorage.setItem('almanach-vu-1740', cleVue(donnees)); } catch (e) { /* rien */ }
+			var point = bouton ? $('.point-1740', bouton) : null;
+			if (point) { point.remove(); }
+			ouvrirAlmanach1740(donnees, retour);
+		}
+		function afficher(d) {
+			if (!d || !d.ok || !d.saison) { return; }
+			donnees = d;
+			var icone = SAISONS_SVG_1740[cleSaison1740(d.saison)] || '';
+			// Bouton de la barre d'outils : icône de la saison en cours, pastille au changement de saison
+			if (barre) {
+				bouton = $('[data-outil="almanach"]', barre);
+				if (!bouton) {
+					bouton = document.createElement('a');
+					bouton.href = '#';
+					bouton.className = 'outil';
+					bouton.setAttribute('data-outil', 'almanach');
+					bouton.setAttribute('aria-haspopup', 'dialog');
+					// Dans le groupe du journal : après la carte (le 2e outil à partir du journal), avant le registre
+					var journal = $('[data-outil="journal"]', barre);
+					var groupe = journal ? $$('.outil', barre).filter(function (o) { return o === journal || (journal.compareDocumentPosition(o) & 4); }) : [];
+					var avant = groupe[2] || null;
+					if (!avant) {
+						var esps = $$('.barre-esp', barre);
+						avant = esps.length ? esps[esps.length - 1] : null;
+					}
+					barre.insertBefore(bouton, avant && avant.parentNode === barre ? avant : null);
+					bouton.addEventListener('click', function (e) { e.preventDefault(); ouvrir(bouton); });
+				}
+				bouton.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">' + icone + '</svg><span class="etiquette">Almanach</span>';
+				bouton.setAttribute('aria-label', 'Almanach : ' + d.saison + (d.annee ? ' ' + d.annee : ''));
+				var vu = '';
+				try { vu = localStorage.getItem('almanach-vu-1740') || ''; } catch (e) { /* rien */ }
+				if (vu !== cleVue(d)) {
+					var p = document.createElement('span');
+					p.className = 'sceau point-1740';
+					p.textContent = '1';
+					bouton.appendChild(p);
+				}
+			}
+			if (!boite) { return; }
+			boite.setAttribute('data-saison', d.saison);
+			var nom = $('.periode-nom', boite), fr = $('.periode-fr', boite);
+			if (nom) { nom.textContent = d.saison + (d.annee ? ' ' + d.annee : ''); }
+			if (fr) { fr.textContent = d.fr ? '· ' + d.fr : ''; }
+			var reste = $('.periode-reste', boite);
+			if (!reste) { reste = document.createElement('span'); reste.className = 'periode-reste'; boite.appendChild(reste); }
+			var n = joursAvant1740(d.fin);
+			reste.textContent = texteJours1740(n);
+			reste.hidden = n < 0;
+			reste.classList.toggle('proche', n >= 0 && n <= (d.rappel || 14));
+			if (!boite.classList.contains('almanach-1740')) {
+				boite.classList.add('almanach-1740');
+				boite.setAttribute('role', 'button');
+				boite.setAttribute('tabindex', '0');
+				boite.setAttribute('title', 'Ouvrir l’almanach');
+				boite.addEventListener('click', function () { ouvrir(boite); });
+				boite.addEventListener('keydown', function (e) {
+					if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(boite); }
+				});
+			}
+		}
+		var garde = null;
+		try { garde = JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { /* rien */ }
+		if (garde && garde.d) {
+			afficher(garde.d);
+			if (Date.now() - garde.t < 10 * 60 * 1000) { return; }
+		}
+		var url = urlVeilleur1740('action=almanach');
+		if (!url) { return; }
+		fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+			try { localStorage.setItem(cle, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* rien */ }
+			afficher(d);
+		}).catch(function () { /* le Veilleur ne répond pas : la boîte garde son texte */ });
+	}
+
+	function ouvrirAlmanach1740(d, retour) {
+		if ($('.alm-voile-1740')) { return; }
+		function bloc(titre, corps, plein, classe) {
+			return '<section class="vp-bloc-1740"><span class="vp-coins-1740" aria-hidden="true"></span><h2 class="vp-bloc-tete-1740">' + titre + '</h2>'
+				+ '<div class="vp-bloc-corps-1740' + (plein ? ' plein' : '') + (classe ? ' ' + classe : '') + '">' + corps + '</div></section>';
+		}
+		function ligne(l, v) { return '<div class="vp-ligne-1740"><span class="vp-petit-titre-1740">' + l + '</span><span>' + v + '</span></div>'; }
+		var saisons = (d.saisons || []).map(function (x) {
+			var n = joursAvant1740(x.fin);
+			var etat = x.etat === 'passee' ? 'passée' : x.etat === 'actuelle' ? (texteJours1740(n) || 'en cours') : 'à venir';
+			return '<div class="alm-saison-1740 ' + (x.etat === 'passee' ? 'passee' : x.etat === 'actuelle' ? 'actuelle' : '') + '">'
+				+ '<svg viewBox="0 0 24 24" aria-hidden="true">' + (SAISONS_SVG_1740[cleSaison1740(x.saison)] || '') + '</svg>'
+				+ '<span class="alm-nom-1740">' + echapper(x.saison) + '</span><span class="alm-fr-1740">' + echapper(x.fr || '') + '</span>'
+				+ '<span class="alm-dates-1740">' + echapper(datesSaison1740(x.debut, x.fin)) + '</span><span class="alm-etat-1740">' + echapper(etat) + '</span></div>';
+		}).join('');
+		var los = '<span class="vp-los-1740" style="color:var(--accent-clair)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" style="transform:rotate(-45deg)">'
+			+ (SAISONS_SVG_1740[cleSaison1740(d.saison)] || '') + '</svg></span>';
+		var rode = (d.rode || []).map(function (c) {
+			var note = [c.moments, (c.lieux || []).join(', ')].filter(Boolean).join(' · ');
+			return '<div class="vp-carte-1740">' + los + '<div><div><b>' + echapper(c.nom) + '</b></div>' + (note ? '<div class="vp-note-1740">' + echapper(note) + '</div>' : '') + '</div></div>';
+		}).join('') || '<p class="vp-vide-1740">Rien de particulier ne rôde cette saison.</p>';
+		var ds = d.debutSaison || {};
+		var debut = '<div class="vp-lignes-1740">'
+			+ ligne('Jetons', echapper(ds.jetons) + ' pour chaque âme, à dépenser à la Source ou chez l’Apothicaire')
+			+ ligne('Offrandes', 'toutes à refaire, pour le pacte et chaque esprit de la demeure')
+			+ ligne('Oublis', 'l’emprise ou la rancune monte, et le carnet le raconte')
+			+ ligne('Courroux', 'ajusté selon ce que la saison a apporté') + '</div>';
+		var b = d.bilan;
+		var evts = (d.evenements || []).map(evenement1740).join('');
+		var passee = '';
+		if (b || evts) {
+			passee = (b ? bloc('Le bilan du Veilleur', '<div class="vp-lignes-1740">'
+				+ (b.rencontres ? ligne('Rencontres', echapper(b.rencontres)) : '')
+				+ (b.courroux ? ligne('Courroux', echapper(b.courroux)) : '')
+				+ (b.offrandes ? ligne('Offrandes', echapper(b.offrandes)) : '')
+				+ ligne('Oubliées', b.oubliees && b.oubliees.length ? b.oubliees.map(function (o) {
+					var m = /^(.*?) envers (.*)$/.exec(o);
+					return m ? '<span class="alm-noms-1740">' + echapper(m[1]) + '</span> envers ' + echapper(m[2]) : echapper(o);
+				}).join(', ') : 'aucune') + '</div>') : '')
+				+ (evts ? bloc('Ce qu’on retiendra de ' + echapper(d.precedente || ''), '<div class="alm-evts-1740">' + evts + '</div>') : '');
+		}
+		var fetes = d.fetes ? '<div class="alm-fetes-1740">' + echapper(d.fetes).replace(/\n/g, '<br>') + '</div>' : '<p class="vp-vide-1740">Rien d’écrit pour cette saison.</p>';
+		var onglets = [
+			[echapper(d.saison), bloc('Les saisons', '<div class="alm-saisons-1740">' + saisons + '</div>', true)
+				+ '<div class="alm-paire-1740">' + bloc('Ce qui rôde en ' + echapper(d.saison), rode, false, 'alm-rodent-1740') + bloc('Au début de la saison', debut) + '</div>'],
+			[d.precedente ? echapper(d.precedente) + ', la saison passée' : 'La saison passée', passee || '<p class="vp-vide-1740">Rien à raconter pour l’instant.</p>'],
+			['Fêtes et coutumes', bloc('Fêtes et coutumes de ' + echapper(d.saison), fetes, true)]
+		];
+		var orn = '<svg class="ornement-1740" viewBox="0 0 220 14" width="220" height="14" aria-hidden="true"><path class="filet" d="M0 7 H96 M124 7 H220"></path><path class="losange" d="M110 1 L116 7 L110 13 L104 7 Z"></path><circle class="point" cx="100" cy="7" r="1.4"></circle><circle class="point" cx="120" cy="7" r="1.4"></circle></svg>';
+		var voile = document.createElement('div');
+		voile.className = 'vpf-voile-1740 alm-voile-1740';
+		voile.innerHTML = '<button type="button" class="vpf-fond-1740" aria-label="Fermer l’almanach"></button>'
+			+ '<div class="vpf-zone-1740"><div class="vpf-fenetre-1740" role="dialog" aria-modal="true" aria-label="Almanach">'
+			+ '<div class="vpf-barre-1740"><button type="button" class="vpf-fermer-1740" aria-label="Fermer"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>'
+			+ '<div class="vpf-contenu-1740"><div class="vp-1740 alm-1740">'
+			+ '<header class="cadre-orne vp-tete-1740"><span class="vp-sur-1740">Skuggfors, an ' + echapper(d.annee || '') + '</span><div class="vp-nom-ligne-1740"><h1 class="vp-nom-1740">L’almanach</h1></div>' + orn + '</header>'
+			+ '<article class="cadre-orne vp-cadre-1740"><div class="vp-onglets-1740" role="tablist" aria-label="Almanach">'
+			+ onglets.map(function (o, i) { return '<button type="button" role="tab" class="vp-onglet-1740" id="alm-o-' + i + '" aria-controls="alm-p-' + i + '" aria-selected="' + (i === 0) + '"' + (i ? ' tabindex="-1"' : '') + '>' + o[0] + '</button>'; }).join('')
+			+ '</div>'
+			+ onglets.map(function (o, i) { return '<div class="vp-panneau-1740" role="tabpanel" id="alm-p-' + i + '" aria-labelledby="alm-o-' + i + '"' + (i ? ' hidden' : '') + '>' + o[1] + '</div>'; }).join('')
+			+ '</article></div></div></div></div>';
+		document.body.appendChild(voile);
+		document.documentElement.classList.add('vpf-ouvert-1740');
+		var ref = $('#main-content') || $('#wrap');
+		var fen = $('.vpf-fenetre-1740', voile);
+		var bord = ref ? ref.getBoundingClientRect() : null;
+		if (bord && bord.width > 300 && window.innerWidth > 760) {
+			fen.style.width = Math.round(bord.width) + 'px';
+			fen.style.marginLeft = Math.round(bord.left) + 'px';
+		}
+		var tabs = $$('.vp-onglet-1740', voile);
+		function choisir(t) {
+			tabs.forEach(function (x) {
+				var oui = x === t;
+				x.setAttribute('aria-selected', String(oui));
+				x.tabIndex = oui ? 0 : -1;
+				$('#' + x.getAttribute('aria-controls'), voile).hidden = !oui;
+			});
+		}
+		tabs.forEach(function (t, i) {
+			t.addEventListener('click', function () { choisir(t); });
+			t.addEventListener('keydown', function (e) {
+				var k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+				if (k) { e.preventDefault(); var n = tabs[(i + k + tabs.length) % tabs.length]; choisir(n); n.focus(); }
+			});
+		});
+		function fermer() {
+			voile.remove();
+			document.documentElement.classList.remove('vpf-ouvert-1740');
+			document.removeEventListener('keydown', clavier, true);
+			if (retour && retour.focus) { retour.focus(); }
+		}
+		function clavier(e) { if (e.key === 'Escape') { e.preventDefault(); fermer(); } }
+		$('.vpf-fond-1740', voile).addEventListener('click', fermer);
+		$('.vpf-fermer-1740', voile).addEventListener('click', fermer);
+		$('.vpf-zone-1740', voile).addEventListener('click', function (e) { if (e.target === this) { fermer(); } });
+		document.addEventListener('keydown', clavier, true);
+		$('.vpf-fermer-1740', voile).focus();
 	}
 
 	// Lecteur YouTube : rangée compacte avec pochette ternie ; la fenêtre YouTube (200 × 200,
@@ -5501,6 +5749,7 @@
 		initJaugesCourroux();
 		initRencontres1740();
 		initComptoir1740();
+		initAlmanach1740();
 		initVoirProfil();
 		initProfilFenetre();
 		initProgression();

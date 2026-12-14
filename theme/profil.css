@@ -382,3 +382,32 @@ html body#modernbb .vpf-fermer-1740:hover { border-color: var(--accent) !importa
 .vp-off-1740.confirme svg { flex: none; color: var(--accent-clair); }
 .vp-off-1740 a { color: #C9B27A; }
 .vp-manque-1740 { margin: 0; font-size: 15px; font-style: italic; color: #B8705A; }
+
+/* Almanach : fenêtre */
+.alm-saisons-1740 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.alm-saison-1740 { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px; border: 1px solid var(--ligne); background: rgba(14, 13, 10, 0.4); text-align: center; color: var(--texte-doux); }
+.alm-saison-1740 svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.alm-saison-1740 .alm-nom-1740 { font-family: 'Grenze Gotisch', serif; font-size: 24px; line-height: 1; color: var(--texte); }
+.alm-saison-1740 .alm-fr-1740 { font-size: 15px; font-style: italic; }
+.alm-saison-1740 .alm-dates-1740 { font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; }
+.alm-saison-1740 .alm-etat-1740 { font-size: 15px; font-style: italic; }
+.alm-saison-1740.passee { opacity: 0.55; }
+.alm-saison-1740.actuelle { border-color: var(--accent); outline: 1px solid var(--ligne); outline-offset: 3px; background: rgba(var(--accent-rgb), 0.12); color: var(--accent-vif); }
+.alm-saison-1740.actuelle .alm-nom-1740 { color: var(--texte-clair); }
+.alm-saison-1740.actuelle .alm-etat-1740 { color: var(--ocre-doux); }
+.alm-paire-1740 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; align-items: stretch; }
+.alm-paire-1740 > .vp-bloc-1740 { display: flex; flex-direction: column; }
+.alm-paire-1740 > .vp-bloc-1740:has(.alm-rodent-1740) { contain: size; min-height: 240px; }
+.alm-rodent-1740 { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--accent) rgba(14, 13, 10, 0.6); }
+.alm-noms-1740 { color: #B8705A; }
+.vpf-contenu-1740 .alm-1740 .cadre-orne { background: rgba(22, 20, 15, 0.96) var(--img-grain); background-clip: padding-box; }
+@media (max-width: 760px) { .alm-saisons-1740, .alm-paire-1740 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .alm-paire-1740 { grid-template-columns: minmax(0, 1fr); } }
+.alm-fetes-1740 { font-size: 16px; line-height: 1.55; }
+.vp-rappel-1740 { margin: 6px 0 0; font-size: 15px; font-style: italic; color: #B8705A; }
+
+.alm-evts-1740 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
+.alm-evts-1740 .vp-carte-1740 { border-bottom: 1px dotted var(--ligne); }
+.alm-evts-1740 .vp-carte-1740:nth-last-child(-n+2):nth-child(odd), .alm-evts-1740 .vp-carte-1740:last-child { border-bottom: none; }
+.alm-evt-quoi-1740 { font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.08em; }
+.alm-1740 .vp-onglets-1740 .vp-onglet-1740 { flex: 1 1 0; }
+@media (max-width: 760px) { .alm-evts-1740 { grid-template-columns: minmax(0, 1fr); } }

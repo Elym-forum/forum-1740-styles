@@ -736,3 +736,10 @@ html body#modernbb .forum-tete-1740 .jauge-lieu-1740.grande { margin: 10px auto 
 @media (prefers-reduced-motion: reduce) {
 	.jauge-lieu-1740 span.braise, .jauge-lieu-1740.fremit { animation: none; }
 }
+
+/* Almanach : boîte de l'accueil cliquable */
+#accueil-1740 .periode.almanach-1740 { cursor: pointer; transition: background-color 0.3s; }
+#accueil-1740 .periode.almanach-1740:hover { background-color: rgba(var(--accent-rgb), 0.1); }
+#accueil-1740 .periode.almanach-1740:hover .periode-titre { color: var(--accent-vif); }
+#accueil-1740 .periode-reste { font-size: 15px; font-style: italic; color: var(--texte-doux); line-height: 1.2; }
+#accueil-1740 .periode-reste.proche { color: #B8705A; }
