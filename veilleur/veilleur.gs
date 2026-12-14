@@ -135,6 +135,9 @@ function doGet(e) {
     }
     return reponse(lireProfil(membre));
   }
+  if (e && e.parameter && e.parameter.action === 'comptoir') {
+    return reponse(infoComptoir(parseInt(e.parameter.membre, 10) || 0));
+  }
   if (e && e.parameter && e.parameter.action === 'lanternes') {
     return reponse({ ok: true, sujets: lanternes() });
   }
@@ -1104,17 +1107,22 @@ function lirePage(chemin, jar) {
   return rep.getResponseCode() === 200 ? rep.getContentText() : '';
 }
 
-function pagesSujet(id, jar) {
+// dernieres : ne lire que les N dernières pages (sujets partagés qui grossissent : comptoir, source)
+function pagesSujet(id, jar, dernieres) {
   var html = lirePage('/t' + id + '-', jar) || lirePage('/viewtopic?t=' + id, jar);
   if (!html) { return []; }
   var debuts = {};
   var re = new RegExp('/t' + id + 'p(\\d+)-', 'g');
   var m;
   while ((m = re.exec(html))) { debuts[m[1]] = true; }
-  var pages = [html];
-  Object.keys(debuts).map(Number).filter(function (n) { return n > 0; })
-    .sort(function (a, b) { return a - b; })
-    .forEach(function (n) {
+  var suite = Object.keys(debuts).map(Number).filter(function (n) { return n > 0; })
+    .sort(function (a, b) { return a - b; });
+  if (dernieres && suite.length >= dernieres) {
+    suite = suite.slice(-dernieres);
+    html = '';
+  }
+  var pages = html ? [html] : [];
+  suite.forEach(function (n) {
       var h = lirePage('/t' + id + 'p' + n + '-', jar);
       if (h) { pages.push(h); }
     });
@@ -1122,11 +1130,11 @@ function pagesSujet(id, jar) {
 }
 
 // Tous les messages du sujet, dans l'ordre : { id, auteur (n° de membre), nom, rencontre, choix, objet }
-function messagesSujet(id, jar, pseudoVeilleur) {
+function messagesSujet(id, jar, pseudoVeilleur, dernieres) {
   var vus = {};
   var liste = [];
   var veilleur = simplifier(pseudoVeilleur);
-  pagesSujet(id, jar).forEach(function (html) {
+  pagesSujet(id, jar, dernieres).forEach(function (html) {
     // Un message commence à son conteneur : id="p123" (n'importe quelle balise),
     // sinon à chaque bloc .post-1740 (le numéro est alors pris dans le lien « #p123 » du message)
     var morceaux = html.split(/<[a-z]+[^>]*\sid="p(\d+)"/i);
@@ -1149,6 +1157,7 @@ function messagesSujet(id, jar, pseudoVeilleur) {
       var sansCitations = bloc.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, '');
       var c = /#choix-1740-(fuir|offrir|attaquer)(?:-([^"'&\s<]+))?/.exec(sansCitations);
       var estVeilleur = !!veilleur && simplifier(nom) === veilleur;
+      var dm = /#(achat|source)-1740-([^"'&\s<]+)/.exec(sansCitations);
       liste.push({
         id: idMsg,
         auteur: parseInt(a[1], 10),
@@ -1156,7 +1165,8 @@ function messagesSujet(id, jar, pseudoVeilleur) {
         veilleur: estVeilleur,
         rencontre: estVeilleur && sansCitations.indexOf('#rencontre-1740') !== -1,
         choix: c && !estVeilleur ? c[1] : '',
-        objet: c && c[2] ? decodeURIComponent(c[2]) : ''
+        objet: c && c[2] ? decodeURIComponent(c[2]) : '',
+        demande: dm && !estVeilleur ? { lieu: dm[1], valeur: decodeURIComponent(dm[2]) } : null
       });
     }
   });
@@ -1179,7 +1189,7 @@ function etatRencontre(idSujet, jar, pseudo) {
   var choix = {};
   msgs.slice(iRencontre + 1).forEach(function (m) {
     if (m.choix && participants.indexOf(m.auteur) !== -1 && !choix[m.auteur]) {
-      choix[m.auteur] = { choix: m.choix, objet: m.objet, nom: m.nom };
+      choix[m.auteur] = { choix: m.choix, objet: m.objet, nom: m.nom, message: m.id };
     }
   });
   return { participants: participants, noms: noms, choix: choix };
@@ -1334,10 +1344,28 @@ function conclureRencontre(ligne, etat, lieu, catalogue, inventaires, R, jar) {
   var inv = [];
   var resume = [];
   var actifs = etat.participants.filter(function (p) { return ligne.retirer.indexOf(p) === -1; });
+  // Résolution dans l'ordre des réponses : une offrande qui apaise ou une attaque qui blesse met fin à la rencontre.
+  // Les personnes suivantes n'ont pas d'issue à elles : la créature est déjà partie (rien n'est donné ni perdu),
+  // mais une attaque tentée compte quand même pour le courroux.
+  actifs.sort(function (a, b) { return etat.choix[a].message - etat.choix[b].message; });
+  var terminee = false;
 
   actifs.forEach(function (membre) {
     var ch = etat.choix[membre];
     var perso = ch.nom || etat.noms[membre] || '';
+    if (terminee) {
+      var tard = lireTextes('Trop tard', creature, lieu);
+      morceaux.push(tard.length ? remplir(auHasard(tard), { creature: creature, personnage: perso, objet: '' })
+        : 'Quand ' + perso + ' agit, ' + creature + ' n\'est déjà plus là.');
+      var lt = ['[*][b]Personnage :[/b] ' + perso, '[*][b]Issue :[/b] La rencontre était déjà terminée'];
+      if (ch.choix === 'attaquer') {
+        delta += 1;
+        lt.push('[*][b]Courroux :[/b] le geste compte quand même');
+      }
+      bilans.push(lt);
+      resume.push(perso + ' : trop tard (' + ch.choix + ')');
+      return;
+    }
     var objet = ch.objet && catalogue[ch.objet] ? catalogue[ch.objet] : null;
     // L'objet doit être dans l'inventaire du membre ; sinon il agit sans rien
     if (objet && !((inventaires[membre] || {})[objet.id] > 0)) { objet = null; }
@@ -1388,8 +1416,11 @@ function conclureRencontre(ligne, etat, lieu, catalogue, inventaires, R, jar) {
 
     bilans.push(lignes);
 
-    // Butin : rare, seulement après une issue réussie
-    if (reussi && info.butin.length && Math.random() < nombre(R.CHANCE_BUTIN, 0.05)) {
+    var metFin = type === 'Offrande acceptée' || type === 'Attaque réussie';
+    if (metFin) { terminee = true; }
+
+    // Butin : rare, un seul par rencontre, pour la personne dont l'action a mis fin à la rencontre
+    if (metFin && info.butin.length && Math.random() < nombre(R.CHANCE_BUTIN, 0.05)) {
       var idB = auHasard(info.butin);
       var b = catalogue[idB];
       if (b) {
@@ -1622,4 +1653,260 @@ function testerRencontre() {
   } else {
     Logger.log('Rencontre postée, mais le Veilleur ne retrouve pas son message dans le sujet : lance testerLectureSujet et envoie-moi le journal.');
   }
+}
+
+// =====================================================================
+//  LE VEILLEUR — Étape 5 : l'Apothicaire et la Source sacrée
+//  Deux sujets partagés (un par lieu). Le premier message porte le formulaire.
+//  Chaque demande est un message du joueur avec une marque :
+//    achat  : #achat-1740-IDOBJET-QUANTITÉ
+//    tirage : #source-1740-NOMBRE
+//  Toutes les 5 minutes, `comptoir` lit ces deux sujets, traite les demandes
+//  nouvelles (notées dans l'onglet Comptoir), retire les jetons, ajoute les
+//  objets à l'inventaire et répond. Sur le forum, ses messages dans ces deux
+//  sujets s'affichent sous le nom et l'avatar de L'Apothicaire ou de La Source.
+// =====================================================================
+
+var RARETES = ['rien', 'commun', 'peu commun', 'rare'];
+var MAX_DEMANDES_PAR_PASSAGE = 4;
+
+// ===== Préparation (une fois) =====
+function preparerEtape5() {
+  colonnes(onglet('Objets'), ['Prix', 'Rareté'], true);
+  colonnes(onglet('Personnages'), ['Sensibilité'], true);
+  var c = onglet('Comptoir', true);
+  if (!String(c.getRange(1, 1).getValue()).trim()) {
+    c.getRange(1, 1, 1, 8).setValues([['Date', 'Lieu', 'ID sujet', 'ID message', 'ID membre', 'Personnage', 'Demande', 'Résultat']]);
+  }
+  var v = onglet('Visions', true);
+  if (!String(v.getRange(1, 1).getValue()).trim()) {
+    v.getRange(1, 1, 1, 5).setValues([['Date', 'ID membre', 'Personnage', 'Vision', 'Au carnet']]);
+  }
+  ajouterReglage('SUJET_APOTHICAIRE', '', 'Numéro du sujet partagé de l\'Apothicaire (le comptoir)');
+  ajouterReglage('SUJET_SOURCE', '', 'Numéro du sujet partagé de la Source sacrée');
+  ajouterReglage('POIDS_SOURCE', '25, 45, 22, 8', 'Poids des tirages : rien, commun, peu commun, rare');
+  ajouterReglage('POIDS_SOURCE_CHANCE', '15, 45, 27, 13', 'Les mêmes poids pour un personnage dont la faveur parle de chance');
+  ajouterReglage('CHANCE_VISION', 0.35, 'Personnage sensible : chance qu\'un tirage « rien » devienne une vision');
+  ajouterReglage('CHANCE_VISION_FORTE', 0.6, 'La même chance quand la Sensibilité dit « forte »');
+  ajouterReglage('TIRAGES_MAX', 3, 'Nombre maximum de tirages par demande');
+  Logger.log('Étape 5 prête. Inscris les numéros des deux sujets dans Réglages, puis lance installerComptoir.');
+}
+
+// Déclencheur toutes les 5 minutes (à lancer une fois)
+function installerComptoir() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'comptoir') { ScriptApp.deleteTrigger(t); }
+  });
+  ScriptApp.newTrigger('comptoir').timeBased().everyMinutes(5).create();
+  Logger.log('Déclencheur installé : comptoir, toutes les 5 minutes.');
+}
+
+// ===== Données =====
+function personnageDe(membre) {
+  var f = onglet('Personnages');
+  var v = f.getDataRange().getValues();
+  var iSens = indexTete(v[0], 'Sensibilité');
+  for (var i = 1; i < v.length; i++) {
+    if (parseInt(v[i][0], 10) === membre) {
+      var sens = iSens === -1 ? '' : simplifier(v[i][iSens]);
+      return {
+        rang: i + 1,
+        nom: texte(v[i][1]),
+        faveur: simplifier(v[i][5]),
+        jetons: Math.max(0, parseInt(v[i][9], 10) || 0),
+        sensibilite: !sens || sens === 'non' ? 0 : (/fort/.test(sens) ? 2 : 1)
+      };
+    }
+  }
+  return null;
+}
+
+function catalogueComptoir() {
+  var f;
+  try { f = onglet('Objets'); } catch (e) { return []; }
+  var v = f.getDataRange().getValues();
+  var iPrix = indexTete(v[0], 'Prix');
+  var iRar = indexTete(v[0], 'Rareté');
+  var iArt = indexTete(v[0], 'Nom avec article');
+  return v.slice(1).filter(function (l) { return texte(l[0]); }).map(function (l) {
+    var r = iRar === -1 ? '' : simplifier(l[iRar]);
+    return {
+      id: texte(l[0]),
+      nom: texte(l[1]) || texte(l[0]),
+      article: iArt === -1 ? '' : texte(l[iArt]),
+      icone: texte(l[3]),
+      prix: iPrix === -1 ? 0 : Math.max(0, parseInt(l[iPrix], 10) || 0),
+      rarete: RARETES.indexOf(r) > 0 ? r : ''
+    };
+  });
+}
+
+function poidsSource(perso, R) {
+  var chance = perso && /chance/.test(perso.faveur);
+  return String(chance ? (R.POIDS_SOURCE_CHANCE || '15, 45, 27, 13') : (R.POIDS_SOURCE || '25, 45, 22, 8'))
+    .split(',').map(function (x) { return Math.max(0, nombre(x, 0)); });
+}
+
+function dejaTraites() {
+  var vus = {};
+  lignesDe('Comptoir').forEach(function (l) { vus[String(l[3])] = true; });
+  return vus;
+}
+
+function ajouterJetons(perso, delta) {
+  perso.jetons = Math.max(0, perso.jetons + delta);
+  onglet('Personnages').getRange(perso.rang, 10).setValue(perso.jetons);
+}
+
+function phrase(type, valeurs, defaut) {
+  var t = lireTextes(type, '', null);
+  return t.length ? remplir(auHasard(t), valeurs) : defaut;
+}
+
+// ===== Traitement d'une demande =====
+function traiterAchat(m, perso, cat) {
+  var parts = m.demande.valeur.split('-');
+  var qte = Math.max(1, Math.min(9, parseInt(parts.pop(), 10) || 1));
+  var id = parts.join('-');
+  var o = cat.filter(function (x) { return x.id === id && x.prix > 0; })[0];
+  var url = URL_FORUM + '/#';
+  var v = { personnage: perso.nom, objet: o ? nomDansTexte(o) : '' };
+  if (!o) {
+    return { texte: phrase('Apothicaire introuvable', v, 'L\'apothicaire secoue la tête : ce n\'est pas quelque chose qu\'on trouve sur ses étagères.'), resultat: 'objet inconnu' };
+  }
+  var total = o.prix * qte;
+  if (perso.jetons < total) {
+    return { texte: phrase('Apothicaire refus', v, 'L\'apothicaire compte les jetons deux fois, puis les repousse vers ' + perso.nom + '. Il en manque.'),
+      bilan: ['[*][b]Personnage :[/b] ' + perso.nom, '[*][b]Achat :[/b] refusé, il faut ' + total + ' jeton' + (total > 1 ? 's' : ''), '[*][b]Jetons :[/b] ' + perso.jetons + ', inchangé'],
+      resultat: 'refusé (' + perso.jetons + ' sur ' + total + ')' };
+  }
+  var avant = perso.jetons;
+  ajouterJetons(perso, -total);
+  onglet('Inventaires').appendRow([m.auteur, perso.nom, o.id, qte, 'Apothicaire', new Date(), 'Achat, ' + total + ' jeton' + (total > 1 ? 's' : '')]);
+  return {
+    texte: phrase('Apothicaire', v, 'Le paquet est prêt, ficelé deux fois. On le pousse vers ' + perso.nom + ' sans un mot de plus.'),
+    bilan: ['[*][b]Personnage :[/b] ' + perso.nom, '[*][b]Inventaire :[/b] ' + o.nom + ' +' + qte, '[*][b]Jetons :[/b] ' + avant + ' → ' + perso.jetons],
+    resultat: o.nom + ' ×' + qte + ', ' + total + ' jeton' + (total > 1 ? 's' : '')
+  };
+}
+
+function traiterSource(m, perso, cat, R) {
+  var n = Math.max(1, Math.min(nombre(R.TIRAGES_MAX, 3), parseInt(m.demande.valeur, 10) || 1));
+  var v = { personnage: perso.nom };
+  if (perso.jetons < n) {
+    return { texte: phrase('Source refus', v, 'L\'eau ne bouge pas. ' + perso.nom + ' n\'a pas de quoi la troubler aujourd\'hui.'),
+      bilan: ['[*][b]Personnage :[/b] ' + perso.nom, '[*][b]Tirages :[/b] aucun, il faut ' + n + ' jeton' + (n > 1 ? 's' : ''), '[*][b]Jetons :[/b] ' + perso.jetons + ', inchangé'],
+      resultat: 'refusé (' + perso.jetons + ' sur ' + n + ')' };
+  }
+  var avant = perso.jetons;
+  ajouterJetons(perso, -n);
+  var poids = poidsSource(perso, R);
+  var chanceVision = perso.sensibilite === 2 ? nombre(R.CHANCE_VISION_FORTE, 0.6) : perso.sensibilite === 1 ? nombre(R.CHANCE_VISION, 0.35) : 0;
+  var cartes = [];
+  var gagnes = {};
+  var visions = [];
+  for (var i = 0; i < n; i++) {
+    var niveau = choisirPondere([0, 1, 2, 3].map(function (k) { return { k: k, poids: poids[k] || 0 }; }).filter(function (x) { return x.poids > 0; })).k;
+    var possibles = cat.filter(function (o) { return o.rarete === RARETES[niveau]; });
+    if (niveau > 0 && possibles.length) {
+      var o = auHasard(possibles);
+      cartes.push('[*]' + RARETES[niveau] + ' : ' + o.nom + ' (' + o.icone + ')');
+      gagnes[o.id] = gagnes[o.id] || { o: o, q: 0 };
+      gagnes[o.id].q += 1;
+    } else if (chanceVision && Math.random() < chanceVision) {
+      var t = phrase('Vision', v, 'Dans le reflet, quelque chose passe que ' + perso.nom + ' ne sait pas nommer.');
+      visions.push(t);
+      cartes.push('[*]présage : Une vision');
+    } else {
+      cartes.push('[*]rien : L\'eau reste immobile');
+    }
+  }
+  var bilan = ['[*][b]Personnage :[/b] ' + perso.nom];
+  var lignesInv = Object.keys(gagnes).map(function (id) {
+    onglet('Inventaires').appendRow([m.auteur, perso.nom, id, gagnes[id].q, 'Source sacrée', new Date(), 'Tirage']);
+    return gagnes[id].o.nom + ' +' + gagnes[id].q;
+  });
+  if (lignesInv.length) { bilan.push('[*][b]Inventaire :[/b] ' + lignesInv.join(' · ')); }
+  bilan.push('[*][b]Jetons :[/b] ' + avant + ' → ' + perso.jetons);
+  visions.forEach(function (t) {
+    onglet('Visions').appendRow([new Date(), m.auteur, perso.nom, t, '']);
+  });
+  var url = URL_FORUM + '/#';
+  var extra = '[url=' + url + 'tirages-1740]⁂[/url][list]' + cartes.join('\n') + '[/list]\n';
+  visions.forEach(function (t) {
+    extra += '[url=' + url + 'vision-1740]⁂[/url][list][*]' + t + '\n[*]Noté au carnet des rêves de ' + perso.nom + '[/list]\n';
+  });
+  return {
+    texte: phrase('Source', v, 'L\'eau se trouble, puis s\'éclaircit. Ce qu\'elle rend, elle le rend sans hâte.'),
+    extra: extra,
+    bilan: bilan,
+    resultat: cartes.map(function (c) { return c.replace('[*]', ''); }).join(' · ')
+  };
+}
+
+// ===== Passage du comptoir (déclencheur toutes les 5 minutes) =====
+function comptoir() {
+  var R = lireReglages();
+  var sujets = [['apothicaire', parseInt(R.SUJET_APOTHICAIRE, 10)], ['source', parseInt(R.SUJET_SOURCE, 10)]]
+    .filter(function (x) { return x[1] > 0; });
+  if (!sujets.length) { return; }
+  var verrou = LockService.getScriptLock();
+  if (!verrou.tryLock(10000)) {
+    Logger.log('Le Veilleur est déjà occupé : le comptoir attendra le prochain tour.');
+    return;
+  }
+  try {
+    var jar = {};
+    var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
+    var vus = dejaTraites();
+    var cat = catalogueComptoir();
+    var pause = nombre(R.PAUSE_SECONDES, 30) * 1000;
+    var connecte = false;
+    var faits = 0;
+    sujets.forEach(function (s) {
+      if (faits >= MAX_DEMANDES_PAR_PASSAGE) { return; }
+      if (!connecte) { connecterVeilleur(jar); connecte = true; }
+      var msgs = messagesSujet(s[1], jar, pseudo, 2);
+      msgs.forEach(function (m) {
+        if (faits >= MAX_DEMANDES_PAR_PASSAGE || !m.demande || m.demande.lieu !== (s[0] === 'apothicaire' ? 'achat' : 'source') || vus[String(m.id)]) { return; }
+        vus[String(m.id)] = true;
+        var perso = personnageDe(m.auteur);
+        var journal = onglet('Comptoir');
+        if (!perso) {
+          journal.appendRow([new Date(), s[0], s[1], m.id, m.auteur, m.nom, m.demande.valeur, 'ignoré : pas de ligne dans Personnages']);
+          return;
+        }
+        var r = s[0] === 'apothicaire' ? traiterAchat(m, perso, cat) : traiterSource(m, perso, cat, R);
+        var url = URL_FORUM + '/#';
+        var bb = r.texte + '\n\n' + (r.extra || '') + (r.bilan ? '[url=' + url + 'bilan-1740]⁂[/url][list]' + r.bilan.join('\n') + '[/list]' : '');
+        journal.appendRow([new Date(), s[0], s[1], m.id, m.auteur, perso.nom, m.demande.valeur, r.resultat]);
+        if (SIMULATION) {
+          Logger.log('(simulation) ' + bb);
+          return;
+        }
+        if (faits > 0) { Utilities.sleep(pause); }
+        posterReponse(s[1], bb, jar);
+        faits++;
+        Logger.log(s[0] + ' · ' + perso.nom + ' · ' + r.resultat);
+      });
+    });
+  } finally {
+    verrou.releaseLock();
+  }
+}
+
+// Pour le formulaire : jetons, sensibilité et catalogue
+function infoComptoir(membre) {
+  var R = lireReglages();
+  var perso = membre > 0 ? personnageDe(membre) : null;
+  var cat = catalogueComptoir();
+  var poids = poidsSource(perso, R);
+  var total = poids.reduce(function (a, b) { return a + b; }, 0) || 1;
+  return {
+    ok: true,
+    sujets: { apothicaire: parseInt(R.SUJET_APOTHICAIRE, 10) || 0, source: parseInt(R.SUJET_SOURCE, 10) || 0 },
+    personnage: perso ? { nom: perso.nom, jetons: perso.jetons, sensible: perso.sensibilite > 0, chance: /chance/.test(perso.faveur) } : null,
+    etageres: cat.filter(function (o) { return o.prix > 0; }).map(function (o) { return { id: o.id, nom: o.nom, icone: o.icone, prix: o.prix }; }),
+    source: { tiragesMax: nombre(R.TIRAGES_MAX, 3), chances: poids.map(function (p) { return Math.round(p * 100 / total); }) }
+  };
 }

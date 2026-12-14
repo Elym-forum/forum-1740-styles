@@ -5052,6 +5052,284 @@
 		}).catch(function () { /* le Veilleur ne répond pas : le message reste tel quel */ });
 	}
 
+	/* ------------------------------------------------------------------
+	   L'Apothicaire et la Source sacrée (maquettes « Apothicaire » et « Source »)
+	   Deux sujets partagés. Le Veilleur y répond sous un autre visage.
+	   Le premier message contient une marque (#apothicaire-1740 ou
+	   #source-sacree-1740) que le thème remplace par le formulaire.
+	   Données : /exec?action=comptoir&membre=ID
+	   ------------------------------------------------------------------ */
+	// À remplir : numéro de chaque sujet, et adresses des images (laisser vide pour garder celles du Veilleur)
+	var PERSONAS_1740 = {
+		apothicaire: { sujet: 22, nom: 'L’Apothicaire', rang: 'Comptoir', avatar: 'https://2img.net/i.imgur.com/QwzDwMY.png', visuel: 'https://2img.net/i.imgur.com/YZyDoL3.png' },
+		source: { sujet: 23, nom: 'La Source', rang: 'Source sacrée', avatar: 'https://i.imgur.com/2tGlI4e.png', visuel: 'https://i.imgur.com/yDnXy0D.png' }
+	};
+	var NOM_VEILLEUR_1740 = 'Le Veilleur';
+	var JETON_SVG_1740 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l8 9-8 9-8-9z M12 8l4 4-4 4-4-4z"></path></svg>';
+	var RARETES_1740 = [
+		{ cle: 'rien', nom: 'Rien' },
+		{ cle: 'commun', nom: 'Commun' },
+		{ cle: 'peu commun', nom: 'Peu commun' },
+		{ cle: 'rare', nom: 'Rare' }
+	];
+
+	function jeton1740(n, cls) {
+		return '<span class="cp-jeton-1740' + (cls ? ' ' + cls : '') + '">' + JETON_SVG_1740 + '<span>' + n + '</span></span>';
+	}
+
+	function pluriel1740(n, mot) {
+		return n + ' ' + mot + (n > 1 ? 's' : '');
+	}
+
+	// Les messages du Veilleur prennent le visage du lieu
+	function appliquerPersona1740(p) {
+		$$('.post-1740').forEach(function (post) {
+			if (normaliserNom1740(auteurMessage1740(post).nom) !== normaliserNom1740(NOM_VEILLEUR_1740)) { return; }
+			var nom = $('.postprofile-name', post);
+			if (nom) { nom.textContent = p.nom; }
+			var rang = $('.postprofile-rank', post);
+			if (rang && p.rang) { rang.textContent = p.rang; }
+			var img = $('.postprofile-avatar img', post);
+			if (img && p.avatar) { img.src = p.avatar; img.removeAttribute('srcset'); }
+			if (p.visuel) {
+				var vis = $('.visuel-msg-1740 img', post);
+				if (vis) {
+					vis.src = p.visuel;
+				} else {
+					var portrait = $('.fiche-portrait-1740', post);
+					if (portrait) {
+						var d = document.createElement('div');
+						d.className = 'visuel-msg-1740';
+						d.innerHTML = '<img src="' + echapper(p.visuel) + '" alt="">';
+						portrait.parentNode.insertBefore(d, portrait.nextSibling);
+					}
+				}
+			}
+		});
+	}
+
+	// Demandes des joueurs et réponses du Veilleur : encadrés
+	function habillerComptoir1740() {
+		$$('.post-1740').forEach(function (post) {
+			var auteur = auteurMessage1740(post);
+			[['achat-1740-', 'achète', 'M5 9h14l-1 11H6z M9 9V6a3 3 0 0 1 6 0v3'], ['source-1740-', 'puise à la source', 'M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z']].forEach(function (t) {
+				liensMarque1740(post, t[0]).forEach(function (a) {
+					var d = document.createElement('div');
+					d.className = 'rc-marque-1740';
+					d.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="' + t[2] + '"></path></svg>'
+						+ '<div><div class="rc-marque-titre-1740">' + echapper(auteur.nom + ' ' + t[1]) + '</div>'
+						+ '<div class="rc-note-1740">' + echapper(a.textContent.trim()) + ' · demande transmise</div></div>';
+					a.parentNode.replaceChild(d, a);
+				});
+			});
+			liensMarque1740(post, 'tirages-1740').forEach(function (a) {
+				var ul = listeApres1740(a);
+				if (!ul) { a.remove(); return; }
+				var cartes = $$('li', ul).map(function (li, i) {
+					var m = /^(rien|commun|peu commun|rare|présage)\s*:\s*(.*?)(?:\s*\(([^)]*)\))?\s*$/i.exec(li.textContent.trim());
+					if (!m) { return ''; }
+					var r = m[1].toLowerCase();
+					var cls = r === 'rien' ? 'vide' : r === 'présage' ? 'vision' : r === 'rare' ? 'rare' : '';
+					var ic = r === 'rien' ? '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 15c2-2 4-2 7 0s5 2 7 0"></path></svg>'
+						: r === 'présage' ? '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 12c3-5 15-5 18 0-3 5-15 5-18 0z M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"></path></svg>'
+						: svgObjet1740(m[3] || 'defaut', 30);
+					var etiquette = r === 'présage' ? 'Présage' : r.charAt(0).toUpperCase() + r.slice(1);
+					return '<div class="cp-tirage-1740 ' + cls + '"><span class="cp-num-1740">' + (i + 1) + '</span>' + ic
+						+ '<small>' + echapper(m[2]) + '</small><em class="cp-r-' + r.replace(/\s+/g, '-').replace('é', 'e') + '-1740">' + etiquette + '</em></div>';
+				}).join('');
+				var d = document.createElement('div');
+				d.className = 'cp-tirages-1740';
+				d.innerHTML = cartes;
+				ul.parentNode.replaceChild(d, ul);
+				a.remove();
+			});
+			liensMarque1740(post, 'vision-1740').forEach(function (a) {
+				var ul = listeApres1740(a);
+				if (!ul) { a.remove(); return; }
+				var items = $$('li', ul);
+				var d = document.createElement('div');
+				d.className = 'cp-vision-1740';
+				d.innerHTML = '<span class="cp-vision-ic-1740" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 12c3-5 15-5 18 0-3 5-15 5-18 0z M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"></path></svg></span>'
+					+ '<div><div class="cp-vision-titre-1740">Ce que l’eau a montré</div><div class="cp-vision-texte-1740">' + echapper(items[0] ? items[0].textContent.trim() : '') + '</div>'
+					+ (items[1] ? '<div class="rc-note-1740">' + echapper(items[1].textContent.trim()) + '</div>' : '') + '</div>';
+				ul.parentNode.replaceChild(d, ul);
+				a.remove();
+			});
+		});
+	}
+
+	function brancherEnvoi1740(b, sujet, construire, bouton, erreur, zone) {
+		bouton.addEventListener('click', function () {
+			var marque = construire();
+			if (!marque) { return; }
+			var t = zone.value.trim();
+			bouton.disabled = true;
+			var avant = bouton.textContent;
+			bouton.textContent = 'Envoi…';
+			posterReponse1740(sujet, (t ? t + '\n\n' : '') + marque).then(function () {
+				location.href = '/viewtopic?t=' + sujet + '&view=newest';
+			}).catch(function (err) {
+				bouton.disabled = false;
+				bouton.textContent = avant;
+				erreur.textContent = 'La demande n’a pas pu être publiée' + (err && err.message && !/formulaire|envoi/.test(err.message) ? ' : ' + err.message : '.') + ' Réessayez dans un instant.';
+			});
+		});
+	}
+
+	function formApothicaire1740(info, sujet) {
+		var perso = info.personnage;
+		var jetons = perso ? perso.jetons : 0;
+		var html = '<p class="rc-note-1740 rc-intro-1740">Choisissez un objet et la quantité. Vos jetons sont retirés et l’objet ajouté à votre inventaire au prochain passage, en 5 à 10 minutes.</p>'
+			+ '<div class="cp-ligne-1740"><b>Vos jetons</b>' + jeton1740(jetons) + '</div>'
+			+ '<div class="cp-section-1740"><span class="rc-petit-titre-1740">Sur les étagères</span>'
+			+ ((info.etageres || []).length ? '' : '<p class="rc-note-1740">Les étagères sont vides pour l\u2019instant.</p>')
+			+ '<div class="rc-objets-1740">'
+			+ (info.etageres || []).map(function (o, i) {
+				return '<button type="button" class="vp-objet-1740' + (o.prix > jetons ? ' trop' : '') + '" data-i="' + i + '" aria-pressed="false" title="' + echapper(o.nom + ', ' + pluriel1740(o.prix, 'jeton')) + '"' + (o.prix > jetons ? ' disabled' : '') + '>'
+					+ '<span class="cp-prix-1740">' + jeton1740(o.prix) + '</span>' + svgObjet1740(o.icone, 32) + '<small>' + echapper(o.nom) + '</small></button>';
+			}).join('') + '</div></div>'
+			+ '<div class="cp-ligne-1740 cp-total-1740" hidden><b>Quantité</b><span class="cp-pas-1740"><button type="button" data-pas="-1" aria-label="Moins">−</button><span class="cp-qte-1740">1</span><button type="button" data-pas="1" aria-label="Plus">+</button></span>'
+			+ '<b>Total</b><span class="cp-somme-1740"></span><span class="rc-note-1740 cp-reste-1740"></span></div>'
+			+ '<div class="cp-section-1740"><label class="rc-petit-titre-1740" for="cp-mot-' + sujet + '">Un mot pour l’apothicaire <span class="rc-note-1740">(facultatif)</span></label>'
+			+ '<textarea id="cp-mot-' + sujet + '" class="cp-mot-1740" placeholder="Ce que votre personnage dit en passant, s’il dit quelque chose…"></textarea></div>'
+			+ '<p class="rc-erreur-1740" role="alert"></p>'
+			+ '<div class="rc-pied-1740"><span></span><button type="button" class="rc-agir-1740" disabled>Choisir un objet</button></div>';
+		var b = bloc1740('Faire un achat', html, true);
+		var o = null;
+		var q = 1;
+		var bouton = $('.rc-agir-1740', b);
+		var zoneTotal = $('.cp-total-1740', b);
+		function maj() {
+			zoneTotal.hidden = !o;
+			if (!o) { return; }
+			var total = o.prix * q;
+			$('.cp-qte-1740', b).textContent = q;
+			$('.cp-somme-1740', b).innerHTML = jeton1740(total);
+			$('.cp-reste-1740', b).textContent = 'Il vous restera ' + pluriel1740(jetons - total, 'jeton') + '.';
+			bouton.disabled = false;
+			bouton.textContent = 'Acheter pour ' + pluriel1740(total, 'jeton');
+		}
+		$$('.rc-objets-1740 button', b).forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				o = info.etageres[Number(btn.getAttribute('data-i'))];
+				q = 1;
+				$$('.rc-objets-1740 button', b).forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+				maj();
+			});
+		});
+		$$('.cp-pas-1740 button', b).forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var n = q + Number(btn.getAttribute('data-pas'));
+				if (o && n >= 1 && n <= 9 && n * o.prix <= jetons) { q = n; maj(); }
+			});
+		});
+		brancherEnvoi1740(b, sujet, function () {
+			if (!o) { return ''; }
+			return '[url=' + location.origin + '/#achat-1740-' + encodeURIComponent(o.id) + '-' + q + ']' + o.nom + ' ×' + q + ', ' + pluriel1740(o.prix * q, 'jeton') + '[/url]';
+		}, bouton, $('.rc-erreur-1740', b), $('.cp-mot-1740', b));
+		return b;
+	}
+
+	function formSource1740(info, sujet) {
+		var perso = info.personnage;
+		var jetons = perso ? perso.jetons : 0;
+		var src = info.source || { tiragesMax: 3, chances: [25, 45, 22, 8] };
+		var max = Math.min(src.tiragesMax || 3, jetons);
+		var html = '<p class="rc-note-1740 rc-intro-1740">Chaque tirage coûte un jeton. La source peut rester muette, ou rendre un objet commun, peu commun ou rare. Les résultats arrivent au prochain passage, en 5 à 10 minutes.</p>'
+			+ '<div class="cp-ligne-1740"><b>Vos jetons</b>' + jeton1740(jetons) + '</div>'
+			+ '<div class="cp-section-1740"><span class="rc-petit-titre-1740">Ce que rend la source' + (perso && perso.chance ? ' <span class="rc-note-1740">(votre faveur vous sourit)</span>' : '') + '</span>'
+			+ '<div class="cp-rarete-1740">' + RARETES_1740.map(function (r, i) {
+				return '<div><b class="cp-r-' + r.cle.replace(/\s+/g, '-') + '-1740">' + r.nom + '</b><span>' + (src.chances[i] || 0) + ' %</span></div>';
+			}).join('') + '</div></div>'
+			+ (perso && perso.sensible ? '<div class="cp-ligne-1740 cp-sensible-1740"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 12c3-5 15-5 18 0-3 5-15 5-18 0z M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"></path></svg>Votre personnage est sensible aux présages</span><span class="rc-note-1740">Quand la source reste muette, elle peut lui montrer une vision.</span></div>' : '')
+			+ '<div class="cp-ligne-1740"><b>Nombre de tirages</b><span class="cp-nb-1740">'
+			+ Array.apply(null, Array(src.tiragesMax || 3)).map(function (x, i) {
+				return '<button type="button" data-n="' + (i + 1) + '" aria-pressed="false"' + (i + 1 > max ? ' disabled' : '') + '>' + (i + 1) + '</button>';
+			}).join('') + '</span><span class="rc-note-1740 cp-reste-1740"></span></div>'
+			+ '<div class="cp-section-1740"><label class="rc-petit-titre-1740" for="cp-mot-' + sujet + '">Ce que votre personnage murmure à l’eau <span class="rc-note-1740">(facultatif)</span></label>'
+			+ '<textarea id="cp-mot-' + sujet + '" class="cp-mot-1740" placeholder="Un vœu, une question, rien du tout…"></textarea></div>'
+			+ '<p class="rc-erreur-1740" role="alert"></p>'
+			+ '<div class="rc-pied-1740"><span></span><button type="button" class="rc-agir-1740" disabled>' + (max ? 'Choisir le nombre de tirages' : 'Pas assez de jetons') + '</button></div>';
+		var b = bloc1740('Puiser à la source', html, true);
+		var n = 0;
+		var bouton = $('.rc-agir-1740', b);
+		$$('.cp-nb-1740 button', b).forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				n = Number(btn.getAttribute('data-n'));
+				$$('.cp-nb-1740 button', b).forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+				$('.cp-reste-1740', b).textContent = 'Il vous restera ' + pluriel1740(jetons - n, 'jeton') + '.';
+				bouton.disabled = false;
+				bouton.textContent = 'Puiser ' + n + ' fois, ' + pluriel1740(n, 'jeton');
+			});
+		});
+		brancherEnvoi1740(b, sujet, function () {
+			if (!n) { return ''; }
+			return '[url=' + location.origin + '/#source-1740-' + n + ']' + pluriel1740(n, 'tirage') + ', ' + pluriel1740(n, 'jeton') + '[/url]';
+		}, bouton, $('.rc-erreur-1740', b), $('.cp-mot-1740', b));
+		return b;
+	}
+
+
+	// Listes de sujets, accueil, derniers messages : quand le dernier écrit d'un de ces deux sujets
+	// vient du Veilleur, on affiche le nom et l'avatar du lieu
+	function personaDansListes1740() {
+		['apothicaire', 'source'].forEach(function (cle) {
+			var p = PERSONAS_1740[cle];
+			if (!p.sujet) { return; }
+			var re = new RegExp('/t' + p.sujet + '(p\\d+)?-');
+			var vus = [];
+			$$('a[href]').forEach(function (a) {
+				if (!re.test(a.getAttribute('href')) || a.closest('.post-1740')) { return; }
+				var bloc = a.closest('li, tr, .sujet-dernier-1740, .lastpost, .forum-dernier-1740, .dernier-1740') || a.parentNode;
+				if (vus.indexOf(bloc) !== -1) { return; }
+				vus.push(bloc);
+				var auteur = $$('a[href^="/u"]', bloc).filter(function (u) {
+					return normaliserNom1740(u.textContent) === normaliserNom1740(NOM_VEILLEUR_1740);
+				});
+				if (!auteur.length) { return; }
+				auteur.forEach(function (u) { u.textContent = p.nom; });
+				if (p.avatar) {
+					$$('img', bloc).forEach(function (img) {
+						var parent = img.closest('[class*="avatar"]');
+						if (parent) { img.src = p.avatar; img.removeAttribute('srcset'); }
+					});
+				}
+			});
+		});
+	}
+
+	function initComptoir1740() {
+		habillerComptoir1740();
+		personaDansListes1740();
+		var sujet = $('.post-1740') ? numeroSujet1740() : 0;
+		if (!sujet) { return; }
+		var marque = liensMarque1740(document, 'source-sacree-1740')[0] || liensMarque1740(document, 'apothicaire-1740')[0];
+		// Le lieu : par le numéro du sujet (toutes les pages), sinon par la marque du premier message
+		var lieu = sujet === PERSONAS_1740.apothicaire.sujet ? 'apothicaire' : sujet === PERSONAS_1740.source.sujet ? 'source'
+			: marque ? (/#source-sacree-1740/.test(marque.getAttribute('href')) ? 'source' : 'apothicaire') : '';
+		if (lieu) { appliquerPersona1740(PERSONAS_1740[lieu]); }
+		if (!marque) { return; }
+		var estSource = /#source-sacree-1740/.test(marque.getAttribute('href'));
+		var zone = document.createElement('div');
+		zone.className = 'rc-zone-1740';
+		marque.parentNode.replaceChild(zone, marque);
+		var uid = window._userdata && _userdata.session_logged_in ? parseInt(_userdata.user_id, 10) : 0;
+		if (!uid) {
+			zone.appendChild(bloc1740(estSource ? 'Puiser à la source' : 'Faire un achat', '<p class="rc-note-1740 rc-statut-1740">Connectez-vous pour ' + (estSource ? 'puiser à la source.' : 'faire un achat.') + '</p>', true));
+			return;
+		}
+		var url = urlVeilleur1740('action=comptoir&membre=' + uid);
+		if (!url || !window.fetch) { return; }
+		fetch(url).then(function (r) { return r.json(); }).then(function (info) {
+			if (!info || !info.ok) { return; }
+			if (!info.personnage) {
+				zone.appendChild(bloc1740(estSource ? 'Puiser à la source' : 'Faire un achat', '<p class="rc-note-1740 rc-statut-1740">Votre personnage n’a pas encore de jetons. Ils arrivent une fois la fiche validée.</p>', true));
+				return;
+			}
+			zone.appendChild(estSource ? formSource1740(info, sujet) : formApothicaire1740(info, sujet));
+		}).catch(function () { /* le Veilleur ne répond pas : le message reste tel quel */ });
+	}
+
 	function demarrer() {
 		document.documentElement.classList.add('theme-1740');
 		lireReglages();
@@ -5074,6 +5352,7 @@
 		if ($('.forum-tete-1740')) { initListe(); }
 		initJaugesCourroux();
 		initRencontres1740();
+		initComptoir1740();
 		initVoirProfil();
 		initProfilFenetre();
 		initProgression();
