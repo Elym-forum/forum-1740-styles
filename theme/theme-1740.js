@@ -2779,10 +2779,22 @@
 		if (p.gardien) { cibles.push({ cle: 'pacte', nom: p.entite || p.groupe, accepte: p.accepte || [], etat: p.offrande }); }
 		(d.esprits || []).forEach(function (x) { cibles.push({ cle: x.esprit, nom: x.esprit, accepte: x.accepte || [], etat: x.offrande }); });
 		cibles.forEach(function (c) {
-			if (!c.etat || /^fait/i.test(c.etat) || !c.accepte.length) { return; }
+			var cleAttente = 'offrande-attente-1740-' + membre + '-' + c.cle;
+			if (!c.etat || /^fait/i.test(c.etat)) {
+				try { localStorage.removeItem(cleAttente); } catch (e) { /* rien */ }
+				return;
+			}
+			if (!c.accepte.length) { return; }
 			var mesure = $$('.vp-mesure-1740[data-offrande]', vp).filter(function (m) { return m.getAttribute('data-offrande') === c.cle; })[0];
 			if (!mesure) { return; }
 			var etat = $('.vp-afaire-1740', mesure);
+			// Offrande déjà déposée, pas encore traitée : pas de second bouton (30 minutes au plus)
+			var attente = null;
+			try { attente = JSON.parse(localStorage.getItem(cleAttente) || 'null'); } catch (e) { /* rien */ }
+			if (attente && Date.now() - attente.t < 30 * 60 * 1000) {
+				if (etat) { etat.textContent = 'en attente du Veilleur'; etat.className = 'vp-attente-1740'; etat.title = 'Offrande déposée : ' + attente.objet.toLowerCase() + '. Le Veilleur passe dans les 5 à 10 minutes.'; }
+				return;
+			}
 			var bouton = document.createElement('button');
 			bouton.type = 'button';
 			bouton.className = 'vp-offrir-1740';
@@ -2793,11 +2805,14 @@
 				if (panneau) { panneau.hidden = !panneau.hidden; return; }
 				panneau = panneauOffrande1740(c, possede, d, p, function (objet) {
 					bouton.remove();
-					if (etat) { etat.textContent = 'déposée'; etat.className = 'vp-fait-1740'; }
-					try { localStorage.removeItem(cle); } catch (e) { /* rien */ }
+					if (etat) { etat.textContent = 'en attente du Veilleur'; etat.className = 'vp-attente-1740'; }
+					try {
+						localStorage.setItem(cleAttente, JSON.stringify({ t: Date.now(), objet: objet.nom }));
+						localStorage.removeItem(cle);
+					} catch (e) { /* rien */ }
 					panneau.className = 'vp-off-1740 confirme';
 					panneau.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>'
-						+ '<span>' + echapper(objet.nom) + ' déposé pour ' + echapper(c.nom) + ', dans votre carnet. <a href="/t' + d.carnet + '-">Voir le carnet</a></span>';
+						+ '<span>Offrande déposée dans votre carnet pour ' + echapper(c.nom) + ' : ' + echapper(objet.nom.toLowerCase()) + '. Le Veilleur passe dans les 5 à 10 minutes. D\u2019ici là, l\u2019objet reste dans l\u2019inventaire. <a href="/t' + d.carnet + '-">Voir le carnet</a></span>';
 				});
 				// Sous la carte, sur toute sa largeur : l'icône reste à sa place
 				(mesure.closest('.vp-carte-1740') || mesure.parentNode).appendChild(panneau);

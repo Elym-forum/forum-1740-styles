@@ -290,6 +290,7 @@ html body#modernbb a.vp-ecouter-1740 { display: inline-flex; padding: 8px 16px; 
 .vp-note-1740 { font-style: italic; font-size: 15px; color: var(--texte-doux); }
 .vp-fait-1740 { color: var(--accent-clair); }
 .vp-afaire-1740 { color: #B8705A; }
+.vp-attente-1740 { color: var(--ocre-doux); font-style: italic; }
 .vp-mesure-1740 { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
 .vp-petit-titre-1740 { min-width: 70px; font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.1em; color: var(--texte-doux); }
 .vp-jauge-1740 { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; width: 150px; padding: 2px; box-sizing: border-box; border: 1px solid var(--ligne); }

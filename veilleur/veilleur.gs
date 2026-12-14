@@ -1928,6 +1928,7 @@ function comptoir() {
         // Les visions de la Source vont aussi dans le carnet du personnage
         (r.visionsTextes || []).forEach(function (t) {
           if (perso.carnet) {
+            Utilities.sleep(pause);
             ajouterAuCarnet(perso.carnet, { type: 'Présage', moment: (R.SAISON || '') + ', à la source', titre: 'Une vision à la source', resume: t }, jar, pseudo);
           }
         });
@@ -2061,17 +2062,22 @@ function ouvrirCarnets(idForum, jar, pseudo, R) {
   }
 }
 
-// Ajoute une entrée en tête de la chronique du premier message
+// Ajoute une entrée en tête de la chronique du premier message. Renvoie true si c'est fait.
 function ajouterAuCarnet(sujet, e, jar, pseudo) {
   var premier = messagesSujet(sujet, jar, pseudo).filter(function (m) { return m.veilleur; })[0];
-  if (!premier) { Logger.log('Carnet ' + sujet + ' : premier message du Veilleur introuvable.'); return; }
+  if (!premier) { Logger.log('Carnet ' + sujet + ' : premier message du Veilleur introuvable.'); return false; }
   var adresse = URL_FORUM + '/post?p=' + premier.id + '&mode=editpost';
   var page = UrlFetchApp.fetch(adresse, { headers: { Cookie: enteteCookie(jar) }, muteHttpExceptions: true });
   gererCookies(page, jar);
   var html = page.getContentText();
   var form = extraireFormulaire(html, 'message');
-  var actuel = /<textarea[^>]*name="message"[^>]*>([\s\S]*?)<\/textarea>/.exec(html);
-  if (!form || !actuel) { Logger.log('Carnet ' + sujet + ' : modification impossible.'); return; }
+  var actuel = /<textarea[^>]*\sname="message"[^>]*>([\s\S]*?)<\/textarea>/i.exec(html);
+  if (!form || !actuel) {
+    var msg = (/<p[^>]*>([^<]{10,300})<\/p>/.exec(html) || [])[1] || '';
+    Logger.log('Carnet ' + sujet + ' : modification du message ' + premier.id + ' impossible (code ' + page.getResponseCode()
+      + ', formulaire ' + (form ? 'trouvé' : 'absent') + ', texte ' + (actuel ? 'trouvé' : 'absent') + ')' + (msg ? ' · ' + texteBrut(msg).trim() : ''));
+    return false;
+  }
   var texteActuel = decoderTextarea(actuel[1]);
   var lignes = ['Type : ' + e.type];
   if (e.moment) { lignes.push('Moment : ' + e.moment); }
@@ -2079,10 +2085,41 @@ function ajouterAuCarnet(sujet, e, jar, pseudo) {
   if (e.resume) { lignes.push('Résumé : ' + e.resume); }
   if (e.lien) { lignes.push('Lien : ' + e.lien); }
   var bloc = '\n<div class="songe">' + lignes.join('\n') + '</div>';
-  var i = texteActuel.indexOf('<div class="carnet-ame">');
-  var j = i === -1 ? -1 : texteActuel.indexOf('</div>', i);
-  var nouveau = j === -1 ? texteActuel + bloc : texteActuel.slice(0, j + 6) + bloc + texteActuel.slice(j + 6);
-  envoyerFormulaire(form, nouveau, adresse, jar);
+  var m = /<div class="carnet-ame">[\s\S]*?<\/div>/i.exec(texteActuel);
+  var nouveau = m ? texteActuel.slice(0, m.index + m[0].length) + bloc + texteActuel.slice(m.index + m[0].length) : texteActuel + bloc;
+  // Le formulaire de modification renvoie aussi le titre du sujet
+  var form2 = { html: form.html, action: form.action };
+  var rep = envoyerFormulaire(form2, nouveau, adresse, jar);
+  Utilities.sleep(1500);
+  var verif = UrlFetchApp.fetch(adresse, { headers: { Cookie: enteteCookie(jar) }, muteHttpExceptions: true });
+  gererCookies(verif, jar);
+  var ok = decoderTextarea(verif.getContentText()).indexOf('Titre : ' + e.titre) !== -1;
+  if (!ok) {
+    var r = rep.getContentText();
+    var raison = (/<div[^>]*class="[^"]*(?:message|panel)[^"]*"[^>]*>([\s\S]{0,600}?)<\/div>/i.exec(r) || [])[1] || '';
+    Logger.log('Carnet ' + sujet + ' : la modification n\'a pas pris (code ' + rep.getResponseCode() + ')' + (raison ? ' · ' + texteBrut(raison).replace(/\s+/g, ' ').trim().slice(0, 300) : ''));
+  } else {
+    Logger.log('Carnet ' + sujet + ' : entrée ajoutée · ' + e.titre);
+  }
+  return ok;
+}
+
+// Test et rattrapage : remet dans son carnet la dernière offrande acceptée du journal Comptoir
+function testerCarnet() {
+  var R = lireReglages();
+  var jar = {};
+  var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
+  var lignes = lignesDe('Comptoir').filter(function (l) { return texte(l[1]) === 'offrande' && !/^(refusé|ignoré)/.test(texte(l[7])); });
+  if (!lignes.length) { Logger.log('Aucune offrande acceptée dans l\'onglet Comptoir.'); return; }
+  var l = lignes[lignes.length - 1];
+  var res = texte(l[7]);
+  var titre = res.split(', ')[0];
+  var effet = res.slice(titre.length + 2);
+  var entree = { type: 'Offrande', moment: R.SAISON || '', titre: titre,
+    resume: (effet ? effet.charAt(0).toUpperCase() + effet.slice(1) + ' · ' : '') + 'Offrande de ' + (R.SAISON || '') + ' faite.' };
+  Logger.log('Carnet ' + l[2] + ' : ajout de « ' + titre + ' »');
+  connecterVeilleur(jar);
+  ajouterAuCarnet(parseInt(l[2], 10), entree, jar, pseudo);
 }
 
 // Lien direct vers un message, sur la bonne page du sujet
@@ -2123,6 +2160,7 @@ function traiterCarnets(idForum, jar, pseudo, R, vus, cat, place, pause) {
         var apres = messagesSujet(s.id, jar, pseudo);
         var rep = apres.filter(function (x) { return x.veilleur; }).pop();
         if (rep) { r.entree.lien = lienMessage(s.id, rep.id, jar, pseudo, R); }
+        Utilities.sleep(nombre(R.PAUSE_SECONDES, 30) * 1000);   // le forum refuse deux envois trop rapprochés
         ajouterAuCarnet(s.id, r.entree, jar, pseudo);
       }
     });
