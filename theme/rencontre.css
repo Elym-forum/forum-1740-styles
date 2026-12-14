@@ -94,6 +94,7 @@ html body#modernbb button.rc-agir-1740:disabled { opacity: 0.5; cursor: default;
 .rc-effets-1740 { margin: 0; }
 .rc-effets-1740 > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px dotted var(--ligne); }
 .rc-effets-1740 > div:last-child { border-bottom: none; }
+.rc-effets-1740 :is(dt, dd) { text-align: left; hyphens: manual; }
 .rc-effets-1740 dt { font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.08em; color: var(--texte-doux); }
 .rc-effets-1740 dd { margin: 0; color: var(--texte-clair, #E8E2D4); }
 .rc-hausse-1740 { color: #B8705A; }

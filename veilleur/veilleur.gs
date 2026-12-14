@@ -153,12 +153,21 @@ function doGet(e) {
 
 // ===== Profil d'un membre : pacte, protections, esprits, inventaire, jetons =====
 // Onglets : Personnages, Protections, Foyers, Inventaires, Objets (voir README).
-function lignesDe(nomOnglet) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+// Pendant la lecture d'un profil, chaque onglet n'est lu qu'une fois (le profil s'ouvre plus vite)
+var MEMO_ONGLETS = null;
+function valeursDe(nomOnglet) {
+  if (MEMO_ONGLETS && MEMO_ONGLETS[nomOnglet]) { return MEMO_ONGLETS[nomOnglet]; }
   var f = null;
-  try { f = onglet(nomOnglet); } catch (err) { return []; }   // onglet absent : rien
+  try { f = onglet(nomOnglet); } catch (err) { return [[]]; }   // onglet absent : rien
   var v = f.getDataRange().getValues();
-  return v.slice(1);
+  if (MEMO_ONGLETS) { MEMO_ONGLETS[nomOnglet] = v; }
+  return v;
+}
+function lignesDe(nomOnglet) {
+  return valeursDe(nomOnglet).slice(1);
+}
+function teteDe(nomOnglet) {
+  return valeursDe(nomOnglet)[0] || [];
 }
 
 function texte(c) {
@@ -166,11 +175,33 @@ function texte(c) {
 }
 
 function lireProfil(membre) {
+  MEMO_ONGLETS = {};
+  try { return lireProfilMemo(membre); } finally { MEMO_ONGLETS = null; }
+}
+
+function lireProfilMemo(membre) {
   var de = function (l) { return parseInt(l[0], 10) === membre; };
   var r = { ok: true, membre: membre, saison: lireReglages().SAISON || '' };
 
+  var catalogueA = {};
+  lignesDe('Objets').forEach(function (l) { if (texte(l[0])) { catalogueA[texte(l[0])] = l; } });
+  var iArtA = indexTete(teteDe('Objets'), 'Nom avec article');
+  function acceptes(cellule) {
+    return idsAcceptes(cellule).map(function (id) {
+      var l = catalogueA[id];
+      return { id: id, nom: l ? texte(l[1]) || id : id, article: l && iArtA !== -1 ? texte(l[iArtA]) : '', icone: l ? texte(l[3]) : '' };
+    });
+  }
+  var teteP = teteDe('Personnages');
+  var iAccP = indexTete(teteP, 'Objets acceptés');
+  var iCarnet = indexTete(teteP, 'Carnet');
+  var teteF = teteDe('Foyers');
+  var iAccF = indexTete(teteF, 'Objets acceptés');
+
   var perso = lignesDe('Personnages').filter(de)[0];
   if (perso) {
+    r.carnet = iCarnet === -1 ? 0 : parseInt(perso[iCarnet], 10) || 0;
+    r.nom = texte(perso[1]);
     r.personnage = {
       gardien: oui(perso[2]),
       groupe: texte(perso[3]),
@@ -179,7 +210,8 @@ function lireProfil(membre) {
       objet: texte(perso[6]),
       emprise: Math.max(0, Math.min(10, parseInt(perso[7], 10) || 0)),
       offrande: texte(perso[8]),
-      jetons: Math.max(0, parseInt(perso[9], 10) || 0)
+      jetons: Math.max(0, parseInt(perso[9], 10) || 0),
+      accepte: iAccP === -1 ? [] : acceptes(perso[iAccP])
     };
   }
 
@@ -190,7 +222,8 @@ function lireProfil(membre) {
   r.esprits = lignesDe('Foyers').filter(de).map(function (l) {
     return {
       esprit: texte(l[2]), role: texte(l[3]), offrandeConvenue: texte(l[4]),
-      rancune: Math.max(0, Math.min(10, parseInt(l[5], 10) || 0)), offrande: texte(l[6])
+      rancune: Math.max(0, Math.min(10, parseInt(l[5], 10) || 0)), offrande: texte(l[6]),
+      accepte: acceptes(iAccF !== -1 && texte(l[iAccF]) ? l[iAccF] : l[4])
     };
   }).filter(function (x) { return x.esprit; });
 
@@ -1157,7 +1190,7 @@ function messagesSujet(id, jar, pseudoVeilleur, dernieres) {
       var sansCitations = bloc.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, '');
       var c = /#choix-1740-(fuir|offrir|attaquer)(?:-([^"'&\s<]+))?/.exec(sansCitations);
       var estVeilleur = !!veilleur && simplifier(nom) === veilleur;
-      var dm = /#(achat|source)-1740-([^"'&\s<]+)/.exec(sansCitations);
+      var dm = /#(achat|source|offrande)-1740-([^"'&\s<]+)/.exec(sansCitations);
       liste.push({
         id: idMsg,
         auteur: parseInt(a[1], 10),
@@ -1709,8 +1742,10 @@ function personnageDe(membre) {
   for (var i = 1; i < v.length; i++) {
     if (parseInt(v[i][0], 10) === membre) {
       var sens = iSens === -1 ? '' : simplifier(v[i][iSens]);
+      var iC = indexTete(v[0], 'Carnet');
       return {
         rang: i + 1,
+        carnet: iC === -1 ? 0 : parseInt(v[i][iC], 10) || 0,
         nom: texte(v[i][1]),
         faveur: simplifier(v[i][5]),
         jetons: Math.max(0, parseInt(v[i][9], 10) || 0),
@@ -1838,6 +1873,7 @@ function traiterSource(m, perso, cat, R) {
   });
   return {
     texte: phrase('Source', v, 'L\'eau se trouble, puis s\'éclaircit. Ce qu\'elle rend, elle le rend sans hâte.'),
+    visionsTextes: visions,
     extra: extra,
     bilan: bilan,
     resultat: cartes.map(function (c) { return c.replace('[*]', ''); }).join(' · ')
@@ -1849,7 +1885,8 @@ function comptoir() {
   var R = lireReglages();
   var sujets = [['apothicaire', parseInt(R.SUJET_APOTHICAIRE, 10)], ['source', parseInt(R.SUJET_SOURCE, 10)]]
     .filter(function (x) { return x[1] > 0; });
-  if (!sujets.length) { return; }
+  var forumCarnets = parseInt(R.FORUM_CARNETS, 10) || 0;
+  if (!sujets.length && !forumCarnets) { return; }
   var verrou = LockService.getScriptLock();
   if (!verrou.tryLock(10000)) {
     Logger.log('Le Veilleur est déjà occupé : le comptoir attendra le prochain tour.');
@@ -1888,8 +1925,20 @@ function comptoir() {
         posterReponse(s[1], bb, jar);
         faits++;
         Logger.log(s[0] + ' · ' + perso.nom + ' · ' + r.resultat);
+        // Les visions de la Source vont aussi dans le carnet du personnage
+        (r.visionsTextes || []).forEach(function (t) {
+          if (perso.carnet) {
+            ajouterAuCarnet(perso.carnet, { type: 'Présage', moment: (R.SAISON || '') + ', à la source', titre: 'Une vision à la source', resume: t }, jar, pseudo);
+          }
+        });
       });
     });
+    // Carnets : ouverture des nouveaux, puis offrandes
+    if (forumCarnets) {
+      if (!connecte) { connecterVeilleur(jar); connecte = true; }
+      ouvrirCarnets(forumCarnets, jar, pseudo, R);
+      faits += traiterCarnets(forumCarnets, jar, pseudo, R, vus, cat, MAX_DEMANDES_PAR_PASSAGE - faits, faits > 0 ? pause : 0);
+    }
   } finally {
     verrou.releaseLock();
   }
@@ -1909,4 +1958,256 @@ function infoComptoir(membre) {
     etageres: cat.filter(function (o) { return o.prix > 0; }).map(function (o) { return { id: o.id, nom: o.nom, icone: o.icone, prix: o.prix }; }),
     source: { tiragesMax: nombre(R.TIRAGES_MAX, 3), chances: poids.map(function (p) { return Math.round(p * 100 / total); }) }
   };
+}
+
+// =====================================================================
+//  LE VEILLEUR — Étape 6 : les carnets et les offrandes
+//  Chaque personnage a son carnet (un sujet dans le forum FORUM_CARNETS), ouvert
+//  par le Veilleur quand la colonne Carnet de l'onglet Personnages est vide.
+//  Le premier message tient la chronique : rêves, présages, offrandes (balises
+//  .carnet, .carnet-ame, .songe), mise à jour par le Veilleur en le modifiant.
+//  Une offrande est un message du joueur dans son carnet, avec la marque
+//  #offrande-1740-CIBLE~IDOBJET (CIBLE = « pacte » ou le nom de l'esprit).
+// =====================================================================
+
+function preparerEtape6() {
+  colonnes(onglet('Personnages'), ['Objets acceptés', 'Carnet'], true);
+  colonnes(onglet('Foyers'), ['Objets acceptés'], true);
+  ajouterReglage('FORUM_CARNETS', 49, 'Numéro du forum des carnets (le Veilleur y ouvre un sujet par personnage)');
+  ajouterReglage('BAISSE_RANCUNE', 2, 'Rancune retirée par une offrande à un esprit de la demeure');
+  ajouterReglage('BAISSE_EMPRISE', 1, 'Emprise retirée par une offrande à l\'entité du pacte');
+  ajouterReglage('MESSAGES_PAR_PAGE', 25, 'Messages par page dans les sujets (pour les liens du carnet)');
+  Logger.log('Étape 6 prête : colonnes Objets acceptés et Carnet, réglages des carnets.');
+}
+
+function decoderTextarea(s) {
+  return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+    .replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(parseInt(n, 10)); }).replace(/&amp;/g, '&');
+}
+
+// Ouvre un sujet. Renvoie son numéro, ou 0.
+function creerSujet(idForum, titre, texte, jar) {
+  var adresse = URL_FORUM + '/post?f=' + idForum + '&mode=newtopic';
+  var page = UrlFetchApp.fetch(adresse, { headers: { Cookie: enteteCookie(jar) }, muteHttpExceptions: true });
+  gererCookies(page, jar);
+  var form = extraireFormulaire(page.getContentText(), 'message');
+  if (!form) {
+    Logger.log('Pas de formulaire de nouveau sujet dans le forum ' + idForum + ' : vérifie que le Veilleur peut y créer des sujets.');
+    return 0;
+  }
+  var donnees = champsCache(form.html);
+  var textes = champsTexte(form.html);
+  Object.keys(textes).forEach(function (k) { donnees[k] = textes[k]; });
+  donnees.subject = titre;
+  donnees.message = texte;
+  donnees.post = valeurBouton(form.html, 'post') || 'Envoyer';
+  var rep = UrlFetchApp.fetch(resoudre(form.action, '/post'), {
+    method: 'post', payload: donnees,
+    headers: { Cookie: enteteCookie(jar), Referer: adresse },
+    followRedirects: true, muteHttpExceptions: true
+  });
+  gererCookies(rep, jar);
+  Utilities.sleep(1500);
+  var cible = simplifier(titre);
+  var trouve = lireSousForum(idForum, jar).filter(function (s) { return simplifier(s.titre) === cible; });
+  return trouve.length ? Math.max.apply(null, trouve.map(function (s) { return s.id; })) : 0;
+}
+
+function texteChampProfil(html, nom) {
+  var re = /<dl[^>]*class="vp-src-champ-1740"[^>]*>\s*<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g;
+  var m;
+  while ((m = re.exec(html))) {
+    if (simplifier(decoderEntites(texteBrut(m[1]))).indexOf(simplifier(nom)) === 0) {
+      return decoderEntites(texteBrut(m[2].replace(/<select[\s\S]*?<\/select>/gi, ''))).trim();
+    }
+  }
+  return '';
+}
+
+function premierMessageCarnet(nom, portrait, demeure, pacte, esprits) {
+  var ame = ['Nom : ' + nom];
+  if (portrait) { ame.push('Portrait : ' + portrait); }
+  if (demeure) { ame.push('Demeure : ' + demeure); }
+  if (pacte) { ame.push('Pacte : ' + pacte); }
+  if (esprits) { ame.push('Esprits : ' + esprits); }
+  return '<div class="page"><span class="coins-1740"></span><div class="bandeau"><span class="surtitre">Ce que la nuit a soufflé, et ce qu\'on lui a rendu</span>'
+    + '<span class="grand-titre">Le carnet</span></div><div class="carnet"><div class="carnet-ame">' + ame.join('\n') + '</div></div></div>';
+}
+
+// Ouvre les carnets manquants (deux au plus par passage)
+function ouvrirCarnets(idForum, jar, pseudo, R) {
+  var f = onglet('Personnages');
+  var v = f.getDataRange().getValues();
+  var iC = indexTete(v[0], 'Carnet');
+  if (iC === -1) { return; }
+  var foyers = lignesDe('Foyers');
+  var ouverts = 0;
+  for (var i = 1; i < v.length && ouverts < 2; i++) {
+    var membre = parseInt(v[i][0], 10);
+    var nom = texte(v[i][1]);
+    if (!(membre > 0) || !nom || texte(v[i][iC])) { continue; }
+    var profil = lirePage('/u' + membre, jar);
+    var portrait = (/class="vp-portrait-1740"[^>]*>\s*(?:<a[^>]*>\s*)?<img[^>]*src="([^"]+)"/.exec(profil) || [])[1] || '';
+    var esprits = foyers.filter(function (l) { return parseInt(l[0], 10) === membre && texte(l[2]); }).map(function (l) { return texte(l[2]); }).join(', ');
+    var texteMsg = premierMessageCarnet(nom, portrait, texteChampProfil(profil, 'Demeure'), oui(v[i][2]) ? texte(v[i][4]) : '', esprits);
+    if (SIMULATION) { Logger.log('(simulation) carnet de ' + nom + ' : ' + texteMsg); continue; }
+    var id = creerSujet(idForum, 'Carnet de ' + nom, texteMsg, jar);
+    if (id) {
+      f.getRange(i + 1, iC + 1).setValue(id);
+      Logger.log('Carnet ouvert pour ' + nom + ' : sujet ' + id);
+    }
+    ouverts++;
+    Utilities.sleep(nombre(R.PAUSE_SECONDES, 30) * 1000);
+  }
+}
+
+// Ajoute une entrée en tête de la chronique du premier message
+function ajouterAuCarnet(sujet, e, jar, pseudo) {
+  var premier = messagesSujet(sujet, jar, pseudo).filter(function (m) { return m.veilleur; })[0];
+  if (!premier) { Logger.log('Carnet ' + sujet + ' : premier message du Veilleur introuvable.'); return; }
+  var adresse = URL_FORUM + '/post?p=' + premier.id + '&mode=editpost';
+  var page = UrlFetchApp.fetch(adresse, { headers: { Cookie: enteteCookie(jar) }, muteHttpExceptions: true });
+  gererCookies(page, jar);
+  var html = page.getContentText();
+  var form = extraireFormulaire(html, 'message');
+  var actuel = /<textarea[^>]*name="message"[^>]*>([\s\S]*?)<\/textarea>/.exec(html);
+  if (!form || !actuel) { Logger.log('Carnet ' + sujet + ' : modification impossible.'); return; }
+  var texteActuel = decoderTextarea(actuel[1]);
+  var lignes = ['Type : ' + e.type];
+  if (e.moment) { lignes.push('Moment : ' + e.moment); }
+  lignes.push('Titre : ' + e.titre);
+  if (e.resume) { lignes.push('Résumé : ' + e.resume); }
+  if (e.lien) { lignes.push('Lien : ' + e.lien); }
+  var bloc = '\n<div class="songe">' + lignes.join('\n') + '</div>';
+  var i = texteActuel.indexOf('<div class="carnet-ame">');
+  var j = i === -1 ? -1 : texteActuel.indexOf('</div>', i);
+  var nouveau = j === -1 ? texteActuel + bloc : texteActuel.slice(0, j + 6) + bloc + texteActuel.slice(j + 6);
+  envoyerFormulaire(form, nouveau, adresse, jar);
+}
+
+// Lien direct vers un message, sur la bonne page du sujet
+function lienMessage(sujet, idMsg, jar, pseudo, R) {
+  var msgs = messagesSujet(sujet, jar, pseudo);
+  var k = msgs.map(function (m) { return m.id; }).indexOf(idMsg);
+  var parPage = nombre(R.MESSAGES_PAR_PAGE, 25);
+  var debut = k < 0 ? 0 : Math.floor(k / parPage) * parPage;
+  return '/t' + sujet + (debut ? 'p' + debut : '') + '-#' + idMsg;
+}
+
+// Lit les carnets dont le dernier message n'est pas du Veilleur, et traite les offrandes
+function traiterCarnets(idForum, jar, pseudo, R, vus, cat, place, pause) {
+  if (place <= 0) { return 0; }
+  var veilleur = simplifier(pseudo);
+  var faits = 0;
+  lireSousForum(idForum, jar).filter(function (s) { return simplifier(s.auteurDernier) !== veilleur; }).forEach(function (s) {
+    if (faits >= place) { return; }
+    messagesSujet(s.id, jar, pseudo, 1).forEach(function (m) {
+      if (faits >= place || !m.demande || m.demande.lieu !== 'offrande' || vus[String(m.id)]) { return; }
+      vus[String(m.id)] = true;
+      var perso = personnageDe(m.auteur);
+      var journal = onglet('Comptoir');
+      if (!perso || perso.carnet !== s.id) {
+        journal.appendRow([new Date(), 'offrande', s.id, m.id, m.auteur, m.nom, m.demande.valeur, 'ignoré : ce n\'est pas le carnet de ce personnage']);
+        return;
+      }
+      var r = traiterOffrande(m, perso, cat, R);
+      var url = URL_FORUM + '/#';
+      var bb = r.texte + '\n\n[url=' + url + 'bilan-1740]⁂[/url][list]' + r.bilan.join('\n') + '[/list]';
+      journal.appendRow([new Date(), 'offrande', s.id, m.id, m.auteur, perso.nom, m.demande.valeur, r.resultat]);
+      if (SIMULATION) { Logger.log('(simulation) ' + bb); return; }
+      if (pause || faits > 0) { Utilities.sleep(pause || nombre(R.PAUSE_SECONDES, 30) * 1000); }
+      posterReponse(s.id, bb, jar);
+      faits++;
+      Logger.log('offrande · ' + perso.nom + ' · ' + r.resultat);
+      if (r.entree) {
+        var apres = messagesSujet(s.id, jar, pseudo);
+        var rep = apres.filter(function (x) { return x.veilleur; }).pop();
+        if (rep) { r.entree.lien = lienMessage(s.id, rep.id, jar, pseudo, R); }
+        ajouterAuCarnet(s.id, r.entree, jar, pseudo);
+      }
+    });
+  });
+  return faits;
+}
+
+function traiterOffrande(m, perso, cat, R) {
+  var brut = m.demande.valeur;
+  try { brut = decodeURIComponent(brut); } catch (e) { /* déjà lisible */ }
+  var parts = brut.split('~');
+  var cible = parts[0] || '';
+  var idObjet = parts.slice(1).join('~');
+  var saison = R.SAISON || '';
+  var o = null;
+  cat.forEach(function (x) { if (x.id === idObjet) { o = x; } });
+  var nomObjet = o ? o.nom : idObjet;
+  var refus = function (raison) {
+    return { texte: raison, bilan: ['[*][b]Personnage :[/b] ' + perso.nom, '[*][b]Offrande :[/b] non reçue'], resultat: 'refusé : ' + raison };
+  };
+  var ligneSheet, feuille, rang, iAcc, iEtat, iJauge, nomCible, jaugeNom, baisse;
+  if (cible === 'pacte') {
+    feuille = onglet('Personnages');
+    var vp = feuille.getDataRange().getValues();
+    iAcc = indexTete(vp[0], 'Objets acceptés');
+    rang = perso.rang;
+    ligneSheet = vp[rang - 1];
+    if (!oui(ligneSheet[2])) { return refus('Seul·e le ou la gardien·ne fait l\'offrande du pacte.'); }
+    iEtat = 8; iJauge = 7; nomCible = texte(ligneSheet[4]) || 'l\'entité'; jaugeNom = 'Emprise'; baisse = nombre(R.BAISSE_EMPRISE, 1);
+  } else {
+    feuille = onglet('Foyers');
+    var vf = feuille.getDataRange().getValues();
+    iAcc = indexTete(vf[0], 'Objets acceptés');
+    for (var i = 1; i < vf.length; i++) {
+      if (parseInt(vf[i][0], 10) === m.auteur && simplifier(vf[i][2]) === simplifier(cible)) { rang = i + 1; ligneSheet = vf[i]; break; }
+    }
+    if (!ligneSheet) { return refus('Cet esprit ne veille pas sur la demeure de ' + perso.nom + '.'); }
+    iEtat = 6; iJauge = 5; nomCible = texte(ligneSheet[2]); jaugeNom = 'Rancune'; baisse = nombre(R.BAISSE_RANCUNE, 2);
+  }
+  var acceptes = idsAcceptes(iAcc !== -1 && texte(ligneSheet[iAcc]) ? ligneSheet[iAcc] : (cible === 'pacte' ? '' : ligneSheet[4]));
+  if (acceptes.indexOf(idObjet) === -1) { return refus(nomCible + ' n\'accepte pas cet objet.'); }
+  if (/^fait/i.test(texte(ligneSheet[iEtat]))) { return refus('L\'offrande de ' + saison + ' a déjà été faite.'); }
+  var inv = inventairesParMembre()[m.auteur] || {};
+  if (!(inv[idObjet] > 0)) { return refus(perso.nom + ' n\'a plus cet objet.'); }
+
+  var avant = Math.max(0, Math.min(10, parseInt(ligneSheet[iJauge], 10) || 0));
+  var apres = Math.max(0, avant - baisse);
+  onglet('Inventaires').appendRow([m.auteur, perso.nom, idObjet, -1, 'Offrande', new Date(), 'Pour ' + nomCible]);
+  feuille.getRange(rang, iEtat + 1).setValue('faite');
+  feuille.getRange(rang, iJauge + 1).setValue(apres);
+
+  var v = { creature: nomCible, personnage: perso.nom, objet: o ? nomDansTexte(o) : nomObjet };
+  var t = lireTextes(cible === 'pacte' ? 'Offrande pacte' : 'Offrande esprit', nomCible, null);
+  var reaction = t.length ? remplir(auHasard(t), v) : (nomCible + ' a reçu ' + v.objet + '. Quelque chose, dans la maison, se détend.');
+  var effets = jaugeNom + ' ' + avant + ' → ' + apres + ' · Offrande de ' + saison + ' faite';
+  return {
+    texte: reaction,
+    bilan: ['[*][b]Pour :[/b] ' + nomCible, '[*][b]Inventaire :[/b] ' + nomObjet + ' −1', '[*][b]Offrande :[/b] ' + (saison ? saison + ' · ' : '') + 'faite', '[*][b]' + jaugeNom + ' :[/b] ' + avant + ' sur 10 → ' + apres],
+    resultat: nomObjet + ' pour ' + nomCible + ', ' + jaugeNom.toLowerCase() + ' ' + avant + ' → ' + apres,
+    entree: { type: 'Offrande', moment: saison, titre: nomObjet + ' pour ' + nomCible, resume: effets + '. ' + reaction }
+  };
+}
+
+// « Objets acceptés » : identifiants ou noms d'objets, séparés par des virgules ou « ou ».
+// Sans cette colonne, l'Offrande convenue d'un esprit sert de liste.
+function idsAcceptes(cellule) {
+  var objets = lignesDe('Objets').filter(function (l) { return texte(l[0]); });
+  var ids = [];
+  String(cellule || '').split(/\s*(?:,|;|\bou\b)\s*/i).map(function (x) { return x.trim(); }).filter(String).forEach(function (mot) {
+    var s = simplifier(mot);
+    var l = objets.filter(function (o) { return texte(o[0]) === mot || simplifier(o[0]) === s || simplifier(o[1]) === s; })[0];
+    // « de la bière versée aux racines » : on cherche le nom d'un objet dans la phrase
+    if (!l) {
+      l = objets.filter(function (o) {
+        var n = simplifier(o[1]);
+        return n && new RegExp('(^|[^a-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(s);
+      }).sort(function (a, b) { return simplifier(b[1]).length - simplifier(a[1]).length; })[0];
+    }
+    // « pain » : un mot du nom ou de l'identifiant d'un objet (« Pain de seigle », « pain-seigle »)
+    if (!l) {
+      var mots = new RegExp('(^|[^a-z])' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)');
+      l = objets.filter(function (o) { return mots.test(simplifier(o[1])) || mots.test(simplifier(o[0])); })
+        .sort(function (a, b) { return simplifier(a[1]).length - simplifier(b[1]).length; })[0];
+    }
+    if (l && ids.indexOf(texte(l[0])) === -1) { ids.push(texte(l[0])); }
+  });
+  return ids;
 }

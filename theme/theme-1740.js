@@ -2550,7 +2550,7 @@
 			var nom = (coupe === -1 ? l : l.slice(0, coupe)).trim();
 			var desc = coupe === -1 ? '' : l.slice(coupe + 1).trim();
 			return '<div class="vp-lien-1740"><span class="vp-lien-ico-1740">' + (image ? '<img src="' + echapper(image) + '" alt="" loading="lazy">' : '<i aria-hidden="true"></i>') + '</span>'
-				+ '<span><b>' + echapper(nom || '—') + '</b>' + (desc ? ' <em>— ' + echapper(desc) + '</em>' : '') + '</span></div>';
+				+ '<span><b>' + echapper(nom || '?') + '</b>' + (desc ? ' <em>· ' + echapper(desc) + '</em>' : '') + '</span></div>';
 		}).join('') + '</div>' : '', true);
 		var playlist = adresseSure1740((adresse('Playlist').match(/https?:\/\/\S+/) || [''])[0]);
 		var youtube = playlist && /youtu\.?be/i.test(playlist);
@@ -2702,32 +2702,33 @@
 					+ '<span class="vp-los-1740 double" style="color:' + c + '">' + (g ? '<svg viewBox="0 0 14 14" width="18" height="18" aria-hidden="true"><path d="' + g.rune + '"></path></svg>' : '') + '</span>'
 					+ '<div><div><b>' + echapper(p.entite || p.groupe) + '</b>' + (p.faveur ? ' <span class="vp-note-1740">· ' + echapper(p.faveur) + '</span>' : '') + '</div>'
 					+ (p.objet ? '<div class="vp-note-1740">' + echapper(p.objet) + '</div>' : '')
-					+ '<div class="vp-mesure-1740"><span class="vp-petit-titre-1740">Emprise</span>' + jaugePerso1740(p.emprise, g ? g.couleur : '', 'Emprise') + offrandeEtat1740(saison, p.offrande) + '</div></div></div>');
+					+ '<div class="vp-mesure-1740" data-offrande="pacte"><span class="vp-petit-titre-1740">Emprise</span>' + jaugePerso1740(p.emprise, g ? g.couleur : '', 'Emprise') + offrandeEtat1740(saison, p.offrande) + '</div></div></div>');
 			}
 			var prot = (d.protections || []).map(function (x) {
 				var g = groupe1740(x.groupe);
 				var c = g ? g.couleur : 'var(--accent-vif)';
 				return '<div class="vp-carte-1740"><span class="vp-los-1740" style="color:' + c + '">' + (g ? '<svg viewBox="0 0 14 14" width="16" height="16" aria-hidden="true"><path d="' + g.rune + '"></path></svg>' : '') + '</span>'
 					+ '<div><div><b style="color:' + c + '">' + echapper(g ? g.nom : x.groupe) + '</b>' + (x.entite ? ' <span class="vp-note-1740">· ' + echapper(x.entite) + (x.faveur ? ' · ' + echapper(x.faveur) : '') + '</span>' : '') + '</div>'
-					+ '<div class="vp-note-1740">' + echapper(x.objet) + (x.gardien ? ' — garde : ' + echapper(x.gardien) : '') + '</div></div></div>';
+					+ '<div class="vp-note-1740">' + echapper(x.objet) + (x.gardien ? ' · garde : ' + echapper(x.gardien) : '') + '</div></div></div>';
 			}).join('');
 			html += bloc('Sous la protection de', prot);
 			var esp = (d.esprits || []).map(function (x) {
 				return '<div class="vp-carte-1740"><span class="vp-los-1740" style="color:var(--accent-clair)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="' + ESPRIT_SVG_1740 + '"></path></svg></span>'
 					+ '<div><div><b>' + echapper(x.esprit) + '</b>' + (x.role ? ' <span class="vp-note-1740">· ' + echapper(x.role) + '</span>' : '') + '</div>'
 					+ (x.offrandeConvenue ? '<div class="vp-note-1740">Offrande convenue : ' + echapper(x.offrandeConvenue) + '</div>' : '')
-					+ '<div class="vp-mesure-1740"><span class="vp-petit-titre-1740">Rancune</span>' + jaugePerso1740(x.rancune, '', 'Rancune') + offrandeEtat1740(saison, x.offrande) + '</div></div></div>';
+					+ '<div class="vp-mesure-1740" data-offrande="' + echapper(x.esprit) + '"><span class="vp-petit-titre-1740">Rancune</span>' + jaugePerso1740(x.rancune, '', 'Rancune') + offrandeEtat1740(saison, x.offrande) + '</div></div></div>';
 			}).join('');
 			html += bloc('Esprits de la demeure', esp);
 			if (html) {
 				$('#vp-p-pactes-1740', vp).innerHTML = html;
 				$('.vp-onglet-1740[aria-controls="vp-p-pactes-1740"]', vp).hidden = false;
+				offrandesProfil1740(vp, d, membre, cle);
 			}
 			// Inventaire : visible pour tout personnage inscrit dans la feuille, même vide
 			var inv = d.inventaire || [];
 			if (p || inv.length) {
 				var cases = inv.map(function (o) {
-					var titre = o.nom + (o.description ? ' — ' + o.description : '') + (o.rare ? ' (objet rare)' : '');
+					var titre = o.nom + (o.description ? ' : ' + o.description : '') + (o.rare ? ' (objet rare)' : '');
 					return '<div class="vp-objet-1740' + (o.rare ? ' rare' : '') + '" title="' + echapper(titre) + '">'
 						+ (o.quantite > 1 ? '<b>' + o.quantite + '</b>' : '') + svgObjet1740(o.icone, 32) + '<small>' + echapper(o.nom) + '</small></div>';
 				}).join('');
@@ -2740,17 +2741,118 @@
 				$('.vp-onglet-1740[aria-controls="vp-p-inventaire-1740"]', vp).hidden = false;
 			}
 		}
+		// La dernière lecture s'affiche tout de suite ; le Veilleur est relu derrière si elle a plus d'une minute
 		try {
-			var garde = JSON.parse(sessionStorage.getItem(cle) || 'null');
-			if (garde && Date.now() - garde.t < 2 * 60 * 1000) { afficher(garde.d); return; }
+			var garde = JSON.parse(localStorage.getItem(cle) || 'null');
+			if (garde && garde.d) {
+				afficher(garde.d);
+				if (Date.now() - garde.t < 60 * 1000) { return; }
+			}
 		} catch (e) { /* rien */ }
-		fetch(url + (url.indexOf('?') === -1 ? '?' : '&') + 'action=profil&membre=' + membre)
+		fetch(url + (url.indexOf('?') === -1 ? '?' : '&') + 'action=profil&membre=' + membre + '&_=' + Date.now())
 			.then(function (r) { return r.json(); })
 			.then(function (d) {
-				try { sessionStorage.setItem(cle, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* rien */ }
+				var avant = null;
+				try { avant = localStorage.getItem(cle); } catch (e) { /* rien */ }
+				try { localStorage.setItem(cle, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* rien */ }
+				// Rien n'a changé depuis l'affichage : on ne touche à rien (un panneau ouvert reste ouvert)
+				try { if (avant && JSON.stringify(JSON.parse(avant).d) === JSON.stringify(d)) { return; } } catch (e) { /* rien */ }
 				afficher(d);
 			})
 			.catch(function () { /* le Veilleur ne répond pas : onglets cachés */ });
+	}
+
+	/* Offrandes depuis le profil (le sien seulement) : pour chaque offrande à faire, le bouton
+	   « Faire l'offrande » ouvre la liste des objets acceptés que le personnage possède.
+	   L'offrande est postée dans son carnet ; le Veilleur la vérifie et y répond. */
+	var BOL_1740 = '<path d="M4 12h16l-2 7H6z"></path><path d="M8 12c0-2.5 1.8-4 4-7 2.2 3 4 4.5 4 7"></path>';
+	function listeOu1740(noms) {
+		return noms.length < 2 ? noms.join('') : noms.slice(0, -1).join(', ') + ' ou ' + noms[noms.length - 1];
+	}
+	function offrandesProfil1740(vp, d, membre, cle) {
+		var uid = window._userdata && _userdata.session_logged_in ? String(_userdata.user_id) : '';
+		if (!uid || uid !== String(membre) || !d.personnage) { return; }
+		var p = d.personnage;
+		var possede = {};
+		(d.inventaire || []).forEach(function (o) { possede[o.id] = o; });
+		var cibles = [];
+		if (p.gardien) { cibles.push({ cle: 'pacte', nom: p.entite || p.groupe, accepte: p.accepte || [], etat: p.offrande }); }
+		(d.esprits || []).forEach(function (x) { cibles.push({ cle: x.esprit, nom: x.esprit, accepte: x.accepte || [], etat: x.offrande }); });
+		cibles.forEach(function (c) {
+			if (!c.etat || /^fait/i.test(c.etat) || !c.accepte.length) { return; }
+			var mesure = $$('.vp-mesure-1740[data-offrande]', vp).filter(function (m) { return m.getAttribute('data-offrande') === c.cle; })[0];
+			if (!mesure) { return; }
+			var etat = $('.vp-afaire-1740', mesure);
+			var bouton = document.createElement('button');
+			bouton.type = 'button';
+			bouton.className = 'vp-offrir-1740';
+			bouton.textContent = 'Faire l’offrande';
+			mesure.appendChild(bouton);
+			var panneau = null;
+			bouton.addEventListener('click', function () {
+				if (panneau) { panneau.hidden = !panneau.hidden; return; }
+				panneau = panneauOffrande1740(c, possede, d, p, function (objet) {
+					bouton.remove();
+					if (etat) { etat.textContent = 'déposée'; etat.className = 'vp-fait-1740'; }
+					try { localStorage.removeItem(cle); } catch (e) { /* rien */ }
+					panneau.className = 'vp-off-1740 confirme';
+					panneau.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>'
+						+ '<span>' + echapper(objet.nom) + ' déposé pour ' + echapper(c.nom) + ', dans votre carnet. <a href="/t' + d.carnet + '-">Voir le carnet</a></span>';
+				});
+				// Sous la carte, sur toute sa largeur : l'icône reste à sa place
+				(mesure.closest('.vp-carte-1740') || mesure.parentNode).appendChild(panneau);
+			});
+		});
+	}
+	function panneauOffrande1740(c, possede, d, p, fini) {
+		var b = document.createElement('div');
+		b.className = 'vp-off-1740';
+		var mes = c.accepte.filter(function (o) { return possede[o.id] && possede[o.id].quantite > 0; });
+		var montres = mes.length ? mes : c.accepte;
+		var cases = montres.map(function (o, i) {
+			var q = possede[o.id] ? possede[o.id].quantite : 0;
+			return '<button type="button" class="vp-objet-1740' + (q ? '' : ' manque') + '" data-i="' + i + '" aria-pressed="false" title="' + echapper(o.nom) + '"' + (q ? '' : ' disabled') + '>'
+				+ (q > 1 ? '<b>' + q + '</b>' : '') + svgObjet1740(o.icone || (possede[o.id] || {}).icone, 32) + '<small>' + echapper(o.nom) + '</small></button>';
+		}).join('');
+		var html = '<span class="vp-petit-titre-1740">' + (mes.length ? 'Ce que vous pouvez offrir à ' : 'Ce que ' + echapper(c.nom) + ' accepte').replace(/à $/, 'à ' + echapper(c.nom)) + '</span>'
+			+ '<div class="vp-inv-1740">' + cases + '</div>';
+		if (!mes.length) {
+			html += '<p class="vp-manque-1740">Vous n’avez rien de tout cela. Il vous faut ' + echapper(listeOu1740(c.accepte.map(function (o) { return o.nom.toLowerCase(); })))
+				+ '. L’Apothicaire en vend, ou la Source peut en rendre.</p>';
+		} else if (!d.carnet) {
+			html += '<p class="vp-manque-1740">Votre carnet n’est pas encore ouvert. Le Veilleur l’ouvrira sous peu, revenez dans quelques minutes.</p>';
+		} else {
+			html += '<p class="rc-erreur-1740" role="alert"></p><div class="vp-pied-off-1740"><span class="vp-note-1740">L’offrande est déposée dans votre carnet. Le Veilleur y répond en 5 à 10 minutes.</span>'
+				+ '<button type="button" class="vp-deposer-1740" disabled>Choisir un objet</button></div>';
+		}
+		b.innerHTML = html;
+		if (!mes.length || !d.carnet) { return b; }
+		var choisi = null;
+		var deposer = $('.vp-deposer-1740', b);
+		$$('.vp-inv-1740 button', b).forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				choisi = montres[Number(btn.getAttribute('data-i'))];
+				$$('.vp-inv-1740 button', b).forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+				deposer.disabled = false;
+				deposer.textContent = 'Déposer : ' + choisi.nom.toLowerCase();
+			});
+		});
+		deposer.addEventListener('click', function () {
+			if (!choisi) { return; }
+			deposer.disabled = true;
+			var avant = deposer.textContent;
+			deposer.textContent = 'Envoi…';
+			var qui = d.nom || 'Quelqu’un';
+			var message = (choisi.article ? qui + ' dépose ' + choisi.article + ' en offrande pour ' + c.nom + '.'
+				: qui + ' dépose son offrande pour ' + c.nom + ' : ' + choisi.nom.charAt(0).toLowerCase() + choisi.nom.slice(1) + '.') + '\n\n'
+				+ '[url=' + location.origin + '/#offrande-1740-' + encodeURIComponent(c.cle + '~' + choisi.id).replace(/'/g, '%27') + ']' + choisi.nom + ' pour ' + c.nom + '[/url]';
+			posterReponse1740(d.carnet, message).then(function () { fini(choisi); }).catch(function (err) {
+				deposer.disabled = false;
+				deposer.textContent = avant;
+				$('.rc-erreur-1740', b).textContent = 'L’offrande n’a pas pu être déposée' + (err && err.message && !/formulaire|envoi/.test(err.message) ? ' : ' + err.message : '.') + ' Réessayez dans un instant.';
+			});
+		});
+		return b;
 	}
 
 	// Lecteur YouTube : rangée compacte avec pochette ternie ; la fenêtre YouTube (200 × 200,
@@ -3298,16 +3400,18 @@
 		}
 	}
 
-	/* ---------- Carnet des rêves : carnet d'une âme (1er message) et songes du Veilleur ---------- */
+	/* ---------- Carnet : carnet d'une âme (1er message) et songes du Veilleur ---------- */
 	var ICONES_SONGE_1740 = {
 		reve: '<path d="M15 3a8 8 0 1 0 6 11A7 7 0 0 1 15 3z"></path><path d="M7 13c1.5 1.2 3.5 1.2 5 0"></path><path d="M8 14.5l-.5 1.3M10.5 14.5l.5 1.3"></path>',
 		presage: '<path d="M3 12c2.6-4 5.6-6 9-6s6.4 2 9 6c-2.6 4-5.6 6-9 6s-6.4-2-9-6z"></path><circle cx="12" cy="12" r="2.6"></circle><path d="M12 3v1.5M5.5 5.5l1 1M18.5 5.5l-1 1"></path>',
+		offrande: '<path d="M4 12h16l-2 7H6z"></path><path d="M8 12c0-2.5 1.8-4 4-7 2.2 3 4 4.5 4 7"></path>',
 		indice: '<circle cx="8" cy="8" r="4"></circle><circle cx="8" cy="8" r="1.4"></circle><path d="M11 11l8 8M16 16l2-2M18 18l2-2"></path>'
 	};
 	function iconeSonge(k, taille) {
 		return '<svg width="' + taille + '" height="' + taille + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONES_SONGE_1740[k] + '</svg>';
 	}
-	function typeSonge(t) { return /pr[eé]sage|signe|augure/i.test(t || '') ? 'presage' : 'reve'; }
+	function typeSonge(t) { return /offrande/i.test(t || '') ? 'offrande' : /pr[eé]sage|signe|augure|vision/i.test(t || '') ? 'presage' : 'reve'; }
+	var NOMS_SONGE_1740 = { reve: 'Rêve', presage: 'Présage', offrande: 'Offrande' };
 
 	/* Lit « Clé : valeur » ; une ligne sans clé connue continue le champ précédent
 	   (pour un récit en plusieurs paragraphes). Les clés répétées (Indice) s'accumulent. */
@@ -3413,7 +3517,7 @@
 			var tete = document.createElement('div');
 			tete.className = 'carnet-tete-1740';
 			tete.innerHTML = '<span class="medaillon-1740"><span>' + (portrait ? '<img src="' + echapper(portrait) + '" alt="" loading="lazy" />' : '') + '</span></span>' +
-				'<div class="ct-infos-1740"><span class="ct-sur-1740">Carnet des rêves</span><p class="ct-nom-1740"></p><div class="ch-1740"></div><p class="ct-compte-1740"></p></div>';
+				'<div class="ct-infos-1740">' + ($('.bandeau', carnet.parentNode) ? '' : '<span class="ct-sur-1740">Carnet</span>') + '<p class="ct-nom-1740"></p><div class="ch-1740"></div><p class="ct-compte-1740"></p></div>';
 			$('.ct-nom-1740', tete).textContent = nom || 'Âme sans nom';
 			var ch = $('.ch-1740', tete);
 			ame._ordre.forEach(function (o) {
@@ -3423,13 +3527,14 @@
 				var v = document.createElement('span'); v.appendChild(valeurNoeud(ame[cle]));
 				ch.appendChild(l); ch.appendChild(v);
 			});
-			var nbR = 0, nbP = 0, nbI = 0;
+			var nbR = 0, nbP = 0, nbO = 0, nbI = 0;
 			songes.forEach(function (s) {
-				if (typeSonge(texteSonge(s, 'type')) === 'presage') { nbP++; } else { nbR++; }
+				var ty = typeSonge(texteSonge(s, 'type'));
+				if (ty === 'presage') { nbP++; } else if (ty === 'offrande') { nbO++; } else { nbR++; }
 				nbI += (s.indice || []).filter(function (i) { return i.lignes.length; }).length;
 			});
 			function pl(n, un, plusieurs) { return n + ' ' + (n > 1 ? plusieurs : un); }
-			$('.ct-compte-1740', tete).textContent = pl(nbR, 'rêve', 'rêves') + ' · ' + pl(nbP, 'présage', 'présages') + ' · ' + pl(nbI, 'indice', 'indices');
+			$('.ct-compte-1740', tete).textContent = pl(nbR, 'rêve', 'rêves') + ' · ' + pl(nbP, 'présage', 'présages') + ' · ' + pl(nbO, 'offrande', 'offrandes') + ' · ' + pl(nbI, 'indice', 'indices');
 			carnet.appendChild(tete);
 
 			// Filtres
@@ -3437,7 +3542,7 @@
 			filtres.className = 'carnet-filtres-1740';
 			filtres.setAttribute('role', 'group');
 			filtres.setAttribute('aria-label', 'Afficher');
-			[['tout', 'Tout'], ['reve', 'Rêves'], ['presage', 'Présages'], ['indice', 'Avec indice']].forEach(function (f, i) {
+			[['tout', 'Tout'], ['reve', 'Rêves'], ['presage', 'Présages'], ['offrande', 'Offrandes'], ['indice', 'Avec indice']].forEach(function (f, i) {
 				var b = document.createElement('button');
 				b.type = 'button';
 				b.setAttribute('data-filtre', f[0]);
@@ -3447,35 +3552,63 @@
 			});
 			carnet.appendChild(filtres);
 
-			// Chronique des songes
+			// Chronique : entrées repliées, qui s'ouvrent au clic
 			var liste = document.createElement('ol');
 			liste.className = 'carnet-liste-1740';
-			songes.forEach(function (s) {
+			songes.forEach(function (s, n) {
 				var type = typeSonge(texteSonge(s, 'type'));
 				var li = document.createElement('li');
 				li.className = 'entree-1740 ' + type;
 				li.setAttribute('data-type', type);
 				li.setAttribute('data-indice', (s.indice || []).some(function (i) { return i.lignes.length; }) ? '1' : '0');
-				li.innerHTML = '<span class="pastille-songe-1740">' + iconeSonge(type, 18) + '</span>' +
-					'<div class="e-corps-1740"><span class="e-meta-1740"><span class="e-type-1740"></span><span class="e-quand-1740"></span></span><p class="e-titre-1740"></p></div>';
-				$('.e-type-1740', li).textContent = type === 'presage' ? 'Présage' : 'Rêve';
+				var idDet = 'e-det-' + n + '-' + Math.random().toString(36).slice(2, 7);
+				li.innerHTML = '<span class="pastille-songe-1740">' + iconeSonge(type, 18) + '</span>'
+					+ '<div class="e-corps-1740"><button type="button" class="e-ligne-1740" aria-expanded="false" aria-controls="' + idDet + '"><span><span class="e-meta-1740"><span class="e-type-1740"></span><span class="e-quand-1740"></span></span><p class="e-titre-1740"></p></span><span class="e-chevron-1740" aria-hidden="true"></span></button>'
+					+ '<div class="e-details-1740" id="' + idDet + '" hidden></div></div>';
+				$('.e-type-1740', li).textContent = NOMS_SONGE_1740[type];
 				var quand = texteSonge(s, 'moment');
 				if (quand) { $('.e-quand-1740', li).textContent = quand; } else { $('.e-quand-1740', li).remove(); }
-				var titre = texteSonge(s, 'titre') || (type === 'presage' ? 'Présage sans titre' : 'Rêve sans titre');
-				var lien = texteSonge(s, 'lien');
-				var pt = $('.e-titre-1740', li);
-				if (/^(https?:\/\/|\/)/.test(lien)) {
-					var a = document.createElement('a'); a.href = lien; a.textContent = titre; pt.appendChild(a);
-				} else { pt.textContent = titre; }
-				var corps = $('.e-corps-1740', li);
+				$('.e-titre-1740', li).textContent = texteSonge(s, 'titre') || NOMS_SONGE_1740[type] + ' sans titre';
+				var det = $('.e-details-1740', li);
 				var resume = (s.resume || s.recit || [])[0];
-				if (resume && resume.lignes.length) { corps.appendChild(paragraphesSonge(resume, 'e-resume-1740')); }
-				corps.appendChild(blocIndices(s));
+				if (resume && resume.lignes.length) {
+					if (type === 'offrande') {
+						// « Rancune 7 → 5 · Offrande de Vinter faite. La réaction… » : les effets à part
+						var tout = resume.lignes.map(function (f) { return f.textContent; }).join(' ').trim();
+						var m = /^(.*?\d+\s*→\s*\d+[^.]*)\.\s*([\s\S]*)$/.exec(tout);
+						if (m) {
+							var ef = document.createElement('div');
+							ef.className = 'e-effets-1740';
+							m[1].split(/\s*·\s*/).forEach(function (x) {
+								var mm = /^(.*?)\s+(\d+\s*→\s*\d+|faite)$/.exec(x.trim());
+								var sp = document.createElement('span');
+								if (mm) { sp.appendChild(document.createTextNode(mm[1] + ' ')); var bb = document.createElement('b'); bb.textContent = mm[2]; sp.appendChild(bb); }
+								else { sp.textContent = x; }
+								ef.appendChild(sp);
+							});
+							det.appendChild(ef);
+							if (m[2]) { var pr = document.createElement('p'); pr.className = 'e-reaction-1740'; pr.textContent = m[2]; det.appendChild(pr); }
+						} else { det.appendChild(paragraphesSonge(resume, 'e-resume-1740')); }
+					} else { det.appendChild(paragraphesSonge(resume, 'e-resume-1740')); }
+				}
+				det.appendChild(blocIndices(s));
+				var lien = texteSonge(s, 'lien');
+				if (/^(https?:\/\/|\/)/.test(lien)) {
+					var a = document.createElement('a'); a.className = 'e-lien-1740'; a.href = lien; a.textContent = 'Lire le message'; det.appendChild(a);
+				}
+				var ligne = $('.e-ligne-1740', li);
+				if (!det.childNodes.length) { ligne.disabled = true; $('.e-chevron-1740', li).remove(); }
+				ligne.addEventListener('click', function () {
+					var ouvert = ligne.getAttribute('aria-expanded') !== 'true';
+					ligne.setAttribute('aria-expanded', String(ouvert));
+					det.hidden = !ouvert;
+					li.classList.toggle('ouvert', ouvert);
+				});
 				liste.appendChild(li);
 			});
 			var vide = document.createElement('li');
 			vide.className = 'vide-1740';
-			vide.textContent = songes.length ? 'Rien à afficher avec ce filtre.' : 'Aucun songe pour l\u2019instant. Le Veilleur écrira ici.';
+			vide.textContent = songes.length ? 'Rien à afficher avec ce filtre.' : 'Rien encore dans ce carnet. Le Veilleur écrira ici.';
 			vide.hidden = songes.length > 0;
 			liste.appendChild(vide);
 			carnet.appendChild(liste);
@@ -5112,13 +5245,13 @@
 	function habillerComptoir1740() {
 		$$('.post-1740').forEach(function (post) {
 			var auteur = auteurMessage1740(post);
-			[['achat-1740-', 'achète', 'M5 9h14l-1 11H6z M9 9V6a3 3 0 0 1 6 0v3'], ['source-1740-', 'puise à la source', 'M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z']].forEach(function (t) {
+			[['achat-1740-', 'achète', 'M5 9h14l-1 11H6z M9 9V6a3 3 0 0 1 6 0v3'], ['source-1740-', 'puise à la source', 'M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z'], ['offrande-1740-', 'fait une offrande', 'M4 12h16l-2 7H6z M8 12c0-2.5 1.8-4 4-7 2.2 3 4 4.5 4 7']].forEach(function (t) {
 				liensMarque1740(post, t[0]).forEach(function (a) {
 					var d = document.createElement('div');
 					d.className = 'rc-marque-1740';
 					d.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="' + t[2] + '"></path></svg>'
 						+ '<div><div class="rc-marque-titre-1740">' + echapper(auteur.nom + ' ' + t[1]) + '</div>'
-						+ '<div class="rc-note-1740">' + echapper(a.textContent.trim()) + ' · demande transmise</div></div>';
+						+ '<div class="rc-note-1740">' + echapper(a.textContent.trim()) + (t[0] === 'offrande-1740-' ? ' · offrande transmise au Veilleur' : ' · demande transmise') + '</div></div>';
 					a.parentNode.replaceChild(d, a);
 				});
 			});

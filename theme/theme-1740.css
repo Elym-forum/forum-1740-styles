@@ -6273,6 +6273,31 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content :is(.e-resum
 }
 :is(.postbody, #preview, .balises-1740) .content .songe-recu .indice-1740 { max-width: 640px; margin-left: auto; margin-right: auto; }
 
+/* Carnet : entrées repliées qui s'ouvrent au clic, offrandes */
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-liste-1740 > li.entree-1740 { padding: 8px 0 !important; align-items: start; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .entree-1740 .pastille-songe-1740 { margin-top: 6px; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .entree-1740 .e-corps-1740 { padding: 0; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content button.e-ligne-1740 { appearance: none; -webkit-appearance: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 0; margin: 0; padding: 12px 18px !important; border: none !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: inherit !important; font: inherit; text-align: left; text-transform: none; letter-spacing: normal; cursor: pointer; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content button.e-ligne-1740[disabled] { cursor: default; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-ligne-1740:hover .e-titre-1740 { color: var(--accent-vif); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-ligne-1740 .e-titre-1740 { margin: 2px 0 0 !important; font-weight: 400; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-chevron-1740 { width: 10px; height: 10px; border-right: 1px solid var(--texte-doux); border-bottom: 1px solid var(--texte-doux); transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.25s; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .ouvert .e-chevron-1740 { transform: rotate(225deg) translate(-2px, -2px); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-details-1740 { margin: 0 18px; padding: 12px 0 16px; border-top: 1px dotted var(--ligne); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-details-1740[hidden] { display: none; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-details-1740 .indice-1740 { margin-top: 10px; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content a.e-lien-1740 { display: inline-block; margin-top: 10px; font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--accent-lien); text-decoration: none; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content a.e-lien-1740::after { content: " \2192"; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content a.e-lien-1740:hover { color: var(--accent-vif); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .entree-1740.offrande .pastille-songe-1740 { border-color: #7A6A45; color: #C9B27A; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .entree-1740.offrande .e-meta-1740 { color: #C9B27A; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-effets-1740 { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 16px; font-style: italic; color: var(--texte-doux); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .e-effets-1740 b { font-style: normal; font-weight: 400; color: var(--accent-clair); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content p.e-reaction-1740 { margin: 8px 0 0 !important; font-size: 16px !important; line-height: 1.55 !important; color: var(--texte); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-liste-1740 > li.vide-1740:not([hidden]) { display: block !important; padding: 20px 0 20px 62px !important; font-size: 16px; font-style: italic; text-align: left; color: var(--texte-doux); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-liste-1740:not(:has(> .entree-1740))::before { display: none; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-liste-1740:not(:has(> .entree-1740)) > li.vide-1740 { padding: 12px 0 4px !important; text-align: center; }
+
 @media (max-width: 640px) {
 	:is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 { grid-template-columns: 1fr; justify-items: center; text-align: center; }
 	:is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 { text-align: left; }
@@ -6991,6 +7016,23 @@ html body#modernbb .vpf-fermer-1740:hover { border-color: var(--accent) !importa
 .vpf-contenu-1740 .vp-1740 { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .vpf-fenetre-1740 { animation: none; } }
 
+/* Offrandes depuis le profil */
+.vp-offrir-1740 { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid var(--accent); background: rgba(124, 132, 102, 0.12); color: var(--texte-clair); font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.08em; cursor: pointer; }
+.vp-offrir-1740:hover { border-color: var(--accent-vif); }
+.vp-off-1740 { grid-column: 1 / -1; margin: 0; padding: 16px; border: 1px solid var(--ligne); background: rgba(10, 9, 7, 0.55); display: flex; flex-direction: column; gap: 12px; }
+.vp-off-1740[hidden] { display: none; }
+.vp-off-1740 button.vp-objet-1740 { font: inherit; color: inherit; cursor: pointer; }
+.vp-off-1740 button.vp-objet-1740[aria-pressed="true"] { border-color: var(--accent-vif); background-color: rgba(124, 132, 102, 0.14); }
+.vp-off-1740 .vp-objet-1740.manque { opacity: 0.4; cursor: default; }
+.vp-off-1740 .rc-erreur-1740:empty { display: none; }
+.vp-pied-off-1740 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.vp-deposer-1740 { padding: 8px 18px; border: 1px solid var(--accent); background: rgba(124, 132, 102, 0.16); color: var(--texte-clair); font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.08em; cursor: pointer; }
+.vp-deposer-1740[disabled] { opacity: 0.5; cursor: default; }
+.vp-off-1740.confirme { flex-direction: row; align-items: center; border-color: rgba(169, 176, 143, 0.45); }
+.vp-off-1740.confirme svg { flex: none; color: var(--accent-clair); }
+.vp-off-1740 a { color: #C9B27A; }
+.vp-manque-1740 { margin: 0; font-size: 15px; font-style: italic; color: #B8705A; }
+
 /* ---------- rencontre.css ---------- */
 /* ==========================================================================
    RENCONTRES DU VEILLEUR (maquettes « Rencontre » et « Lanterne du Veilleur »)
@@ -7088,6 +7130,7 @@ html body#modernbb button.rc-agir-1740:disabled { opacity: 0.5; cursor: default;
 .rc-effets-1740 { margin: 0; }
 .rc-effets-1740 > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px dotted var(--ligne); }
 .rc-effets-1740 > div:last-child { border-bottom: none; }
+.rc-effets-1740 :is(dt, dd) { text-align: left; hyphens: manual; }
 .rc-effets-1740 dt { font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.08em; color: var(--texte-doux); }
 .rc-effets-1740 dd { margin: 0; color: var(--texte-clair, #E8E2D4); }
 .rc-hausse-1740 { color: #B8705A; }

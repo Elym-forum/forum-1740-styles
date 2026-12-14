@@ -364,3 +364,20 @@ html body#modernbb .vpf-fermer-1740:hover { border-color: var(--accent) !importa
 .vpf-attente-1740 { margin: 40px 0; text-align: center; font-style: italic; font-size: 16px; color: var(--texte-doux); }
 .vpf-contenu-1740 .vp-1740 { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .vpf-fenetre-1740 { animation: none; } }
+
+/* Offrandes depuis le profil */
+.vp-offrir-1740 { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid var(--accent); background: rgba(124, 132, 102, 0.12); color: var(--texte-clair); font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.08em; cursor: pointer; }
+.vp-offrir-1740:hover { border-color: var(--accent-vif); }
+.vp-off-1740 { grid-column: 1 / -1; margin: 0; padding: 16px; border: 1px solid var(--ligne); background: rgba(10, 9, 7, 0.55); display: flex; flex-direction: column; gap: 12px; }
+.vp-off-1740[hidden] { display: none; }
+.vp-off-1740 button.vp-objet-1740 { font: inherit; color: inherit; cursor: pointer; }
+.vp-off-1740 button.vp-objet-1740[aria-pressed="true"] { border-color: var(--accent-vif); background-color: rgba(124, 132, 102, 0.14); }
+.vp-off-1740 .vp-objet-1740.manque { opacity: 0.4; cursor: default; }
+.vp-off-1740 .rc-erreur-1740:empty { display: none; }
+.vp-pied-off-1740 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.vp-deposer-1740 { padding: 8px 18px; border: 1px solid var(--accent); background: rgba(124, 132, 102, 0.16); color: var(--texte-clair); font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.08em; cursor: pointer; }
+.vp-deposer-1740[disabled] { opacity: 0.5; cursor: default; }
+.vp-off-1740.confirme { flex-direction: row; align-items: center; border-color: rgba(169, 176, 143, 0.45); }
+.vp-off-1740.confirme svg { flex: none; color: var(--accent-clair); }
+.vp-off-1740 a { color: #C9B27A; }
+.vp-manque-1740 { margin: 0; font-size: 15px; font-style: italic; color: #B8705A; }
