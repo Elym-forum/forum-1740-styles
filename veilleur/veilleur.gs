@@ -2602,7 +2602,7 @@ function infoAlmanach() {
     rencontres: prec.bilan.rencontres, courroux: prec.bilan.courroux, offrandes: prec.bilan.offrandes,
     oubliees: prec.bilan.oubliees ? prec.bilan.oubliees.split(/\s*;\s*/) : [] } : null;
   r.precedente = prec ? prec.saison : '';
-  // Chronique : décès, naissances, mariages, départs, arrivées de la saison passée
+  // Chronique : décès, naissances, mariages, divorces, séparations, départs, arrivées de la saison passée
   r.evenements = [];
   if (prec) {
     try {

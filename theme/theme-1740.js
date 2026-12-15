@@ -2536,7 +2536,10 @@
 			['Genre', champ('Genre')],
 			['Âge', age ? (/^\d+$/.test(age) ? age + ' ans' : age) : ''],
 			['Occupation', champ('Occupation')],
-			['Demeure', champ('Demeure')]
+			['Demeure', champ('Demeure')],
+			['Situation', champ('Situation')],
+			['Conjoint·e', champCommencant('Conjoint')],
+			['Enfants', champCommencant('Enfant')]
 		]));
 		var recherches = lignes1740(champCommencant('Recherches'));
 		perso += bloc('Recherches de liens et RP', recherches.length ? '<div class="vp-defile-1740 vp-trois-recherches-1740">'
@@ -2575,6 +2578,7 @@
 		// 4. Onglet HRP
 		var visite = $('.vp-src-visite-1740', source);
 		var hrp = bloc('Sur le forum', lignesDl([
+			['Pseudo', champ('Pseudo')],
 			['Arrivée', champ('Date d inscription')],
 			['Dernière visite', visite ? visite.textContent.trim() : ''],
 			['Messages', nb],
@@ -2869,7 +2873,7 @@
 			var message = (choisi.article ? qui + ' dépose ' + choisi.article + ' en offrande pour ' + c.nom + '.'
 				: qui + ' dépose son offrande pour ' + c.nom + ' : ' + choisi.nom.charAt(0).toLowerCase() + choisi.nom.slice(1) + '.') + '\n\n'
 				+ '[url=' + location.origin + '/#offrande-1740-' + encodeURIComponent(c.cle + '~' + choisi.id).replace(/'/g, '%27') + ']' + choisi.nom + ' pour ' + c.nom + '[/url]';
-			posterReponse1740(d.carnet, message).then(function () { fini(choisi); }).catch(function (err) {
+			posterReponse1740(d.carnet, message).then(function () { carnetMessageEnvoye1740(); fini(choisi); }).catch(function (err) {
 				deposer.disabled = false;
 				deposer.textContent = avant;
 				$('.rc-erreur-1740', b).textContent = 'L’offrande n’a pas pu être déposée' + (err && err.message && !/formulaire|envoi/.test(err.message) ? ' : ' + err.message : '.') + ' Réessayez dans un instant.';
@@ -2915,12 +2919,14 @@
 		deces: { c: '#B8705A', ic: '<path d="M9 11h6v9H9z"></path><path d="M12 11V8"></path><path d="M12 6c-1-1 0-2-1-3M14 5c-.6-.8.2-1.6-.6-2.4"></path>', f: ['s’est éteint', 's’est éteinte', 's’est éteint·e'], p: ['se sont éteints', 'se sont éteintes', 'se sont éteint·es'] },
 		naissance: { c: 'var(--accent-clair)', ic: '<path d="M12 21v-9"></path><path d="M12 12c-3 0-5-2-5-5 3 0 5 2 5 5zM12 12c3 0 5-2 5-5-3 0-5 2-5 5z"></path>', f: ['est né', 'est née', 'est né·e'], p: ['sont nés', 'sont nées', 'sont né·es'] },
 		mariage: { c: '#C9B27A', ic: '<circle cx="9.5" cy="13" r="4.5"></circle><circle cx="14.5" cy="13" r="4.5"></circle><path d="M11 5l1 2 1-2"></path>', f: ['s’est marié', 's’est mariée', 's’est marié·e'], p: ['se sont unis', 'se sont unies', 'se sont uni·es'] },
+		divorce: { c: '#A9846A', ic: '<circle cx="7" cy="13" r="4"></circle><circle cx="17" cy="13" r="4"></circle><path d="M12 6v14" stroke-dasharray="2 2"></path>', f: ['a divorcé', 'a divorcé', 'a divorcé'], p: ['ont divorcé', 'ont divorcé', 'ont divorcé'] },
+		separation: { c: '#A9846A', ic: '<circle cx="7" cy="13" r="4"></circle><circle cx="17" cy="13" r="4"></circle><path d="M12 6v14" stroke-dasharray="2 2"></path>', f: ['s\u2019est séparé', 's\u2019est séparée', 's\u2019est séparé\u00b7e'], p: ['se sont séparés', 'se sont séparées', 'se sont séparé\u00b7es'] },
 		depart: { c: 'var(--texte-doux)', ic: '<path d="M4 20h7l3-7 6-6"></path><path d="M15 7h5v5"></path>', f: ['a quitté Skuggfors', 'a quitté Skuggfors', 'a quitté Skuggfors'], p: ['ont quitté Skuggfors', 'ont quitté Skuggfors', 'ont quitté Skuggfors'] },
 		arrivee: { c: 'var(--accent-clair)', ic: '<path d="M6 20V9l6-4 6 4v11"></path><path d="M10 20v-5h4v5"></path>', f: ['est arrivé à Skuggfors', 'est arrivée à Skuggfors', 'est arrivé·e à Skuggfors'], p: ['sont arrivés à Skuggfors', 'sont arrivées à Skuggfors', 'sont arrivé·es à Skuggfors'] }
 	};
 	function evenement1740(e) {
 		var cle = cleSaison1740(e.type).replace(/[^a-z]/g, '');
-		cle = /^dec/.test(cle) ? 'deces' : /^nai/.test(cle) ? 'naissance' : /^mar/.test(cle) ? 'mariage' : /^dep/.test(cle) ? 'depart' : /^arr/.test(cle) ? 'arrivee' : '';
+		cle = /^dec/.test(cle) ? 'deces' : /^nai/.test(cle) ? 'naissance' : /^mar/.test(cle) ? 'mariage' : /^div/.test(cle) ? 'divorce' : /^sep/.test(cle) ? 'separation' : /^dep/.test(cle) ? 'depart' : /^arr/.test(cle) ? 'arrivee' : '';
 		var t = EVTS_1740[cle];
 		var noms = e.personnages || '';
 		var pluriel = /\s(et|&)\s|,/.test(noms);
@@ -3116,6 +3122,82 @@
 		$('.vpf-zone-1740', voile).addEventListener('click', function (e) { if (e.target === this) { fermer(); } });
 		document.addEventListener('keydown', clavier, true);
 		$('.vpf-fermer-1740', voile).focus();
+	}
+
+	/* ---------- Carnet dans la barre d'outils : lien vers son carnet, pastille des nouveaux messages ----------
+	   Le numéro du carnet vient du Veilleur (colonne Carnet), gardé dans le navigateur.
+	   Le nombre de réponses est lu dans la liste du forum des carnets ; « vu » = nombre au dernier passage. */
+	function initCarnetBarre1740() {
+		var u = window._userdata || {};
+		var uid = String(u.session_logged_in) === '1' ? String(u.user_id || '') : '';
+		var outil = $('#barre-1740 [data-outil="reves"], #barre-1740 [data-outil="carnet"]');
+		if (!outil || !uid || !window.fetch) { return; }
+		var etiquette = $('.etiquette', outil);
+		if (etiquette) { etiquette.textContent = 'Carnet'; }
+		outil.setAttribute('aria-label', 'Carnet');
+		var forum = CONFIG.forumCarnets || 49;
+		var cleNum = 'carnet-num-1740-' + uid, cleVu = 'carnet-vu-1740-' + uid, cleLu = 'carnet-lu-1740-' + uid;
+		function lire(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+		function ecrire(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* rien */ } }
+		function pastille(n) {
+			var sceau = $('[data-compteur="reves"], [data-compteur="carnet"]', outil);
+			if (!sceau) { sceau = document.createElement('span'); sceau.className = 'sceau'; sceau.setAttribute('data-compteur', 'carnet'); outil.appendChild(sceau); }
+			if (n > 0) { sceau.textContent = n > 99 ? '99+' : String(n); sceau.removeAttribute('data-vide'); }
+			else { sceau.textContent = ''; sceau.setAttribute('data-vide', ''); }
+		}
+		// Nombre de réponses du carnet, lu dans la liste du forum (quelques pages au plus)
+		function compter(num, page) {
+			page = page || 0;
+			return fetch('/f' + forum + (page ? 'p' + page : '') + '-', { credentials: 'same-origin' })
+				.then(function (r) { return r.text(); })
+				.then(function (html) {
+					var doc = new DOMParser().parseFromString(html, 'text/html');
+					var a = doc.querySelector('a.topictitle[href^="/t' + num + '-"], a.topictitle[href*="/t' + num + '-"]');
+					if (a) {
+						var ligne = a.closest('li, tr') || doc;
+						var nb = $('.sujet-nb-1740.posts', ligne);
+						return nb ? parseInt(nb.textContent.replace(/\D/g, ''), 10) || 0 : null;
+					}
+					var suite = doc.querySelector('a[href*="/f' + forum + 'p' + (page + 50) + '-"]');
+					return suite && page < 200 ? compter(num, page + 50) : null;
+				});
+		}
+		function brancher(num) {
+			outil.setAttribute('href', '/t' + num + '-');
+			// Dans son propre carnet : tout est vu
+			var ici = $('.post-1740') && numeroSujet1740() === num;
+			var garde = null;
+			try { garde = JSON.parse(sessionStorage.getItem(cleLu) || 'null'); } catch (e) { /* rien */ }
+			var frais = garde && Date.now() - garde.t < 2 * 60 * 1000 && !ici;
+			var promesse = frais ? Promise.resolve(garde.n) : compter(num).then(function (n) {
+				try { sessionStorage.setItem(cleLu, JSON.stringify({ t: Date.now(), n: n })); } catch (e) { /* rien */ }
+				return n;
+			});
+			promesse.then(function (n) {
+				if (n === null || n === undefined) { return; }
+				var vu = lire(cleVu);
+				if (ici || vu === null) { ecrire(cleVu, n); pastille(0); return; }
+				pastille(Math.max(0, n - (parseInt(vu, 10) || 0)));
+			}).catch(function () { /* la liste ne répond pas : pas de pastille */ });
+		}
+		var num = parseInt(lire(cleNum), 10) || 0;
+		if (num) { brancher(num); return; }
+		outil.setAttribute('href', '/f' + forum + '-');
+		var url = urlVeilleur1740('action=profil&membre=' + uid);
+		if (!url) { return; }
+		fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+			if (d && d.carnet) { ecrire(cleNum, d.carnet); brancher(d.carnet); }
+		}).catch(function () { /* le Veilleur ne répond pas : lien vers le forum des carnets */ });
+	}
+	// Son propre message (offrande depuis le profil) ne compte pas comme nouveau
+	function carnetMessageEnvoye1740() {
+		var u = window._userdata || {};
+		var cle = 'carnet-vu-1740-' + (u.user_id || '');
+		try {
+			var vu = localStorage.getItem(cle);
+			if (vu !== null) { localStorage.setItem(cle, String((parseInt(vu, 10) || 0) + 1)); }
+			sessionStorage.removeItem('carnet-lu-1740-' + (u.user_id || ''));
+		} catch (e) { /* rien */ }
 	}
 
 	// Lecteur YouTube : rangée compacte avec pochette ternie ; la fenêtre YouTube (200 × 200,
@@ -5750,6 +5832,7 @@
 		initRencontres1740();
 		initComptoir1740();
 		initAlmanach1740();
+		initCarnetBarre1740();
 		initVoirProfil();
 		initProfilFenetre();
 		initProgression();
