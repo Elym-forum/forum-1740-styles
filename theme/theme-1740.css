@@ -1060,6 +1060,61 @@ body#modernbb #panneau-comptes-1740 .pc-formulaire input:focus { outline: 1px so
 /* Almanach : pastille du changement de saison */
 #barre-1740 .sceau.point-1740 { min-width: 10px; width: 10px; height: 10px; padding: 0; right: 5px; top: 5px; font-size: 0; }
 
+/* ---------- Journal des récits : panneau à côté de la barre ---------- */
+#panneau-journal-1740 { width: 400px; max-height: min(78vh, 620px); }
+#panneau-journal-1740 .pj-persos { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--ligne); }
+#panneau-journal-1740 .pj-persos[hidden] { display: none; }
+#panneau-journal-1740 .pj-perso { position: relative; white-space: nowrap; max-width: 100%; padding: 3px 12px; border: 1px solid var(--ligne); background: transparent; font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--texte-doux); cursor: pointer; transition: color 0.2s, border-color 0.2s, background-color 0.2s; }
+#panneau-journal-1740 .pj-perso:hover { color: var(--texte-clair); border-color: var(--ligne-forte); }
+#panneau-journal-1740 .pj-perso[aria-pressed="true"] { color: var(--texte-clair); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+#panneau-journal-1740 .pj-point { position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: #9E3B2E; box-shadow: 0 0 0 2px rgba(22, 20, 15, 0.98); }
+#panneau-journal-1740 .pj-onglets { display: flex; flex: 0 0 auto; border-bottom: 1px solid var(--ligne); }
+#panneau-journal-1740 .pj-onglet { flex: 1 1 0; position: relative; padding: 10px 8px 9px; border: none; background: transparent; font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.06em; color: var(--texte-doux); cursor: pointer; transition: color 0.2s; }
+#panneau-journal-1740 .pj-onglet:hover { color: var(--texte-clair); }
+#panneau-journal-1740 .pj-onglet[aria-selected="true"] { color: var(--texte-clair); }
+#panneau-journal-1740 .pj-onglet[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; transform: translateX(-50%) rotate(45deg); background: var(--accent); border: 1px solid var(--accent-vif); }
+#panneau-journal-1740 .pj-nb { color: var(--accent-clair); }
+#panneau-journal-1740 .pj-sujet { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 12px 16px 12px 30px; border-bottom: 1px dotted var(--ligne); }
+#panneau-journal-1740 .pj-sujet:last-child { border-bottom: none; }
+#panneau-journal-1740 .pj-sujet[data-etat="nouveau"] { background: rgba(var(--accent-rgb), 0.08); }
+#panneau-journal-1740 .pj-pastille { position: absolute; left: 11px; top: 50%; width: 10px; height: 10px; margin-top: -5px; padding: 0; border-radius: 50%; border: 1px solid var(--ligne-douce); background: transparent; cursor: default; }
+#panneau-journal-1740 .pj-sujet[data-etat="nouveau"] .pj-pastille { border-color: var(--accent-vif); background: var(--accent-vif); box-shadow: 0 0 6px rgba(var(--accent-vif-rgb), 0.6); cursor: pointer; }
+#panneau-journal-1740 .pj-avatar { display: block; width: 30px; height: 48px; overflow: hidden; outline: 1px solid var(--accent); outline-offset: 2px; line-height: 0; background: rgba(14, 13, 10, 0.6); }
+#panneau-journal-1740 .pj-avatar img { display: block; width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover; }
+#panneau-journal-1740 .pj-texte { min-width: 0; line-height: 1.35; }
+#panneau-journal-1740 .pj-titre { display: block; font-size: 16px; color: var(--accent-lien); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#panneau-journal-1740 .pj-titre:hover { color: var(--texte-clair); text-decoration: none; }
+#panneau-journal-1740 .pj-meta { display: block; margin-top: 2px; font-size: 15px; font-style: italic; color: var(--texte-doux); }
+#panneau-journal-1740 .pj-pour { display: block; margin-top: 2px; font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--ocre-doux); }
+#panneau-journal-1740 .pj-actions { display: flex; gap: 4px; }
+#panneau-journal-1740 .pj-action { width: 28px; height: 28px; padding: 0; border: 1px solid transparent; background: transparent; color: var(--texte-doux); font-size: 16px; line-height: 1; cursor: pointer; transition: color 0.2s, border-color 0.2s; }
+#panneau-journal-1740 .pj-action:hover { color: var(--texte-clair); border-color: var(--ligne); }
+#panneau-journal-1740 .pa-vide { text-align: center; }
+/* Trois récits visibles à la fois, les autres en défilant */
+#panneau-journal-1740 .pa-liste { flex: 0 1 auto; min-height: 0; max-height: 218px; }
+/* Une boîte de la barre est ouverte : les noms des outils ne s'affichent plus au survol */
+body:has(.panneau-1740:not([hidden])) #barre-1740 .etiquette { display: none; }
+#panneau-journal-1740 .pj-etat { margin: 0; padding: 10px 16px; border-top: 1px solid var(--ligne); font-size: 15px; font-style: italic; color: var(--ocre-doux); }
+#panneau-journal-1740 .pj-etat[hidden] { display: none; }
+
+/* Signet « Suivre » après le titre du sujet, à la place de la cloche */
+#push-bell { display: none !important; }
+.sujet-cadre-1740 h1.page-title .suivre-1740 { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 30px; margin: 0 2px 0 0; padding: 0; border: none; background: transparent; color: var(--ocre-doux); vertical-align: middle; cursor: pointer; transition: color 0.2s, transform 0.2s; }
+.sujet-cadre-1740 h1.page-title .suivre-1740:hover { color: var(--texte-clair); transform: translateY(-1px); }
+.sujet-cadre-1740 h1.page-title .suivre-1740:disabled { opacity: 0.5; cursor: wait; }
+.sujet-cadre-1740 h1.page-title .suivre-1740 svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.sujet-cadre-1740 h1.page-title .suivre-1740[aria-pressed="true"] { color: var(--accent-vif); }
+.sujet-cadre-1740 h1.page-title .suivre-1740[aria-pressed="true"] svg { fill: currentColor; }
+
+/* Avis : tout marquer comme lu, tout supprimer */
+.panneau-1740 .pa-pied { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--ligne); }
+.panneau-1740 .pa-pied[hidden] { display: none; }
+.panneau-1740 .pa-lien { padding: 0; border: none; background: transparent; font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.06em; color: var(--accent-lien); cursor: pointer; transition: color 0.2s; }
+.panneau-1740 .pa-lien[hidden] { display: none; }
+.panneau-1740 .pa-lien:hover { color: var(--texte-clair); }
+.panneau-1740 .pa-lien[data-action="vider"] { margin-left: auto; }
+.panneau-1740 .pa-lien.a-confirmer { color: #C46A55; }
+
 /* ---------- index.css ---------- */
 /* ==========================================================================
    FORUM 1740 — INDEX (© Elym)
@@ -1809,6 +1864,52 @@ html body#modernbb .forum-tete-1740 .jauge-lieu-1740.grande { margin: 10px auto 
 
 /* Icônes nouveau / lu / scellé des forums : plus grandes */
 html body#modernbb .chapitre-1740 .forum-1740 > .etat-1740 { width: 30px; height: 30px; }
+html body#modernbb .chapitre-1740 .dernier-ligne > .etat-1740 { width: 30px; height: 30px; }
+
+/* Greffe : quatre fiches séparées, deux par rangée, hachurées et à filet simple ;
+   le dernier écrit et les statistiques en bande au pied de chaque fiche */
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .chapitre-forums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp); padding: var(--esp); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740 {
+	position: relative;
+	display: flex !important;
+	flex-direction: column;
+	align-items: stretch !important;
+	gap: 0;
+	padding: 0 !important;
+	border: 1px solid var(--ligne) !important;
+	background: #1E1B15 var(--img-grain);
+	transition: background-color 0.4s;
+}
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740:hover { background-color: #25211A; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .greffe-tete-1740 { flex: 1 1 auto; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: var(--esp); align-items: start; padding: var(--esp); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .greffe-tete-1740 > .etat-1740 { width: 30px; height: 30px; margin-top: 0; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-infos { gap: var(--esp-ligne); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-desc { font-size: 15px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-dernier .forum-stats { display: block; padding: 0; text-align: left !important; font-size: 14px; font-family: 'Alegreya SC', serif; letter-spacing: 0.06em; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-dernier {
+	min-height: 96px;
+	box-sizing: border-box;
+	display: flex !important;
+	flex-direction: column;
+	justify-content: center;
+	border-left: none !important;
+	border-top: 1px solid var(--ligne);
+	padding: var(--esp) !important;
+	background: linear-gradient(rgba(10, 9, 7, 0.55), rgba(10, 9, 7, 0.55)), var(--img-grain);
+}
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-ligne { display: flex; align-items: center; gap: var(--esp); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-avatar { width: 36px; height: 58px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-sujet { font-size: 17px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-par { white-space: nowrap; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-par > span { display: inline; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-par > .dernier-date { display: inline !important; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-date::before { content: " · "; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-fleche { align-self: center; font-size: 20px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-vide { display: block; }
+@media (max-width: 760px) { html body#modernbb .chapitre-1740[data-gabarit="greffe"] .chapitre-forums { grid-template-columns: minmax(0, 1fr); } }
+
+/* Accueil : le bloc « Images partagées récemment » de Forumactif est masqué */
+html body#modernbb .forabg:has(> #imageList) { display: none !important; }
 
 /* ---------- sujet.css ---------- */
 /* ==========================================================================
@@ -5398,6 +5499,10 @@ body#modernbb .post-1740.pleine-1740 .postprofile.fiche-1740 { display: none !im
    REGISTRE DES ÂMES
    ========================================================================== */
 :is(.postbody, #preview, .balises-1740) .content .registre { margin: 0 0 14px; }
+/* Page du registre : marges intérieures réduites pour laisser la place aux fiches */
+:is(.postbody, #preview, .balises-1740) .content .page:has(> .registre) { padding: 0 var(--esp, 16px) var(--esp, 16px); }
+:is(.postbody, #preview, .balises-1740) .content .page > .registre:last-child { margin-bottom: 0; }
+:is(.postbody, #preview, .balises-1740) .content .page:has(> .registre) > .bandeau { margin-left: calc(-1 * var(--esp, 16px)); margin-right: calc(-1 * var(--esp, 16px)); }
 :is(.postbody, #preview, .balises-1740) .content .registre > .ame { display: none; }  /* données brutes, remplacées par le JS */
 :is(.postbody, #preview, .balises-1740) .content .filtres-1740 {
 	display: flex;
@@ -5413,15 +5518,15 @@ body#modernbb .post-1740.pleine-1740 .postprofile.fiche-1740 { display: none !im
 :is(.postbody, #preview, .balises-1740) .content .filtre-1740 label { font-family: 'Alegreya SC', serif; font-size: 13px; letter-spacing: 0.12em; color: var(--accent); }
 html body#modernbb :is(.postbody, #preview, .balises-1740) .content .filtre-1740 select { min-height: 34px; padding: 3px 8px !important; font-size: 15px !important; }
 :is(.postbody, #preview, .balises-1740) .content .compte-1740 { margin-left: auto; align-self: center; font-size: 15px; font-style: italic; color: var(--texte-doux); }
-:is(.postbody, #preview, .balises-1740) .content .ames-1740 { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+:is(.postbody, #preview, .balises-1740) .content .ames-1740 { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: var(--esp, 16px); }
 :is(.postbody, #preview, .balises-1740) .content .ames-1740 > [hidden] { display: none !important; }
 :is(.postbody, #preview, .balises-1740) .content .ames-1740 .vide-1740 { grid-column: 1 / -1; padding: 20px; text-align: center; font-style: italic; color: var(--texte-doux); }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 {
 	position: relative;
 	display: grid;
-	grid-template-columns: 132px minmax(0, 1fr);
-	gap: 18px;
-	padding: 16px;
+	grid-template-columns: 110px minmax(0, 1fr);
+	gap: var(--esp, 16px);
+	padding: var(--esp, 16px);
 	border: 1px solid var(--ligne);
 	background: #15130F;
 }
@@ -5444,7 +5549,7 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .filtre-1740
 	justify-self: center;
 	width: 90px;
 	height: 138px;
-	margin: 12px 0;
+	margin: 14px 0 10px;
 	padding: 4px;
 	box-sizing: border-box;
 	border: 1px solid var(--accent);
@@ -5478,23 +5583,32 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .medaillon-1
 	filter: brightness(0.88) saturate(0.85) sepia(0.1);
 }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .nom-1740 { margin: 0; font-family: 'Grenze Gotisch', serif; font-size: 24px; font-weight: 500; line-height: 1.05; color: var(--texte-clair); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .fc-1740 { margin: 2px 0 8px; font-size: 14px; font-style: italic; color: var(--texte-doux); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; font-size: 14px; }
+/* Colonne du portrait : faceclaim et personne qui joue dessous */
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .cote-1740 { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; text-align: center; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .fc-1740 { margin: 10px 0 0; font-size: 15px; font-style: italic; line-height: 1.25; color: var(--texte-clair); overflow-wrap: anywhere; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .joueur-1740 { margin: 2px 0 0; font-family: 'Alegreya SC', serif; font-size: 14px; line-height: 1.2; letter-spacing: 0.06em; color: var(--texte-doux); overflow-wrap: anywhere; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .infos-1740 { min-width: 0; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; font-size: 16px; line-height: 1.35; }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 > span { padding: 3px 0; border-bottom: 1px dotted var(--ligne); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 13px; letter-spacing: 0.06em; color: var(--texte-doux); }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--texte-doux); }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .pacte-1740 {
 	display: inline-block;
-	margin-top: 8px;
+	margin: 6px 0 8px;
 	padding: 1px 9px;
 	border: 1px solid #6A5A44;
 	background: var(--fond-nuit);
 	font-family: 'Alegreya SC', serif;
-	font-size: 13px;
+	font-size: 15px;
 	letter-spacing: 0.08em;
 	color: var(--ocre-doux);
 }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .pacte-1740.sans { color: var(--texte-doux); border-color: var(--ligne); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .mort-1740 { margin-top: 6px; font-size: 14px; font-style: italic; color: var(--ocre-doux); }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .mort-1740 { margin-top: 6px; font-size: 15px; font-style: italic; color: var(--ocre-doux); }
+/* Couleur du groupe (posée par le JS dans --ame) : nom, premier cadre et losanges du portrait */
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .nom-1740 { color: var(--ame, var(--texte-clair)) !important; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .medaillon-1740 { border-color: var(--ame, var(--accent)); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .medaillon-1740::before,
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .medaillon-1740::after { border-color: var(--ame, var(--accent)); }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740.defunte { opacity: 0.72; }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740.defunte .medaillon-1740 img { filter: grayscale(1) brightness(0.8); }
 
@@ -5529,6 +5643,7 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .medaillon-1
 	:is(.postbody, #preview, .balises-1740) .content .ames-1740 { grid-template-columns: 1fr; }
 	:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 { grid-template-columns: 1fr; justify-items: center; text-align: center; }
 	:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 { text-align: left; }
+	:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .infos-1740 { width: 100%; }
 	:is(.postbody, #preview, .balises-1740) .content .compte-1740 { margin-left: 0; }
 }
 
@@ -6124,7 +6239,7 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-tete
 }
 :is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; max-width: 460px; font-size: 16px; }
 :is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 > span { padding: 3px 0; border-bottom: 1px dotted var(--ligne); }
-:is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.06em; color: var(--texte-doux); }
+:is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--texte-doux); }
 html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ct-compte-1740 { margin: 12px 0 0 !important; font-family: 'Alegreya SC', serif !important; font-size: 14px; letter-spacing: 0.08em; color: var(--ocre-doux); }
 
 /* Filtres */

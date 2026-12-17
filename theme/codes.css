@@ -378,6 +378,10 @@ body#modernbb .post-1740.pleine-1740 .postprofile.fiche-1740 { display: none !im
    REGISTRE DES ÂMES
    ========================================================================== */
 :is(.postbody, #preview, .balises-1740) .content .registre { margin: 0 0 14px; }
+/* Page du registre : marges intérieures réduites pour laisser la place aux fiches */
+:is(.postbody, #preview, .balises-1740) .content .page:has(> .registre) { padding: 0 var(--esp, 16px) var(--esp, 16px); }
+:is(.postbody, #preview, .balises-1740) .content .page > .registre:last-child { margin-bottom: 0; }
+:is(.postbody, #preview, .balises-1740) .content .page:has(> .registre) > .bandeau { margin-left: calc(-1 * var(--esp, 16px)); margin-right: calc(-1 * var(--esp, 16px)); }
 :is(.postbody, #preview, .balises-1740) .content .registre > .ame { display: none; }  /* données brutes, remplacées par le JS */
 :is(.postbody, #preview, .balises-1740) .content .filtres-1740 {
 	display: flex;
@@ -393,15 +397,15 @@ body#modernbb .post-1740.pleine-1740 .postprofile.fiche-1740 { display: none !im
 :is(.postbody, #preview, .balises-1740) .content .filtre-1740 label { font-family: 'Alegreya SC', serif; font-size: 13px; letter-spacing: 0.12em; color: var(--accent); }
 html body#modernbb :is(.postbody, #preview, .balises-1740) .content .filtre-1740 select { min-height: 34px; padding: 3px 8px !important; font-size: 15px !important; }
 :is(.postbody, #preview, .balises-1740) .content .compte-1740 { margin-left: auto; align-self: center; font-size: 15px; font-style: italic; color: var(--texte-doux); }
-:is(.postbody, #preview, .balises-1740) .content .ames-1740 { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+:is(.postbody, #preview, .balises-1740) .content .ames-1740 { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: var(--esp, 16px); }
 :is(.postbody, #preview, .balises-1740) .content .ames-1740 > [hidden] { display: none !important; }
 :is(.postbody, #preview, .balises-1740) .content .ames-1740 .vide-1740 { grid-column: 1 / -1; padding: 20px; text-align: center; font-style: italic; color: var(--texte-doux); }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 {
 	position: relative;
 	display: grid;
-	grid-template-columns: 132px minmax(0, 1fr);
-	gap: 18px;
-	padding: 16px;
+	grid-template-columns: 110px minmax(0, 1fr);
+	gap: var(--esp, 16px);
+	padding: var(--esp, 16px);
 	border: 1px solid var(--ligne);
 	background: #15130F;
 }
@@ -424,7 +428,7 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .filtre-1740
 	justify-self: center;
 	width: 90px;
 	height: 138px;
-	margin: 12px 0;
+	margin: 14px 0 10px;
 	padding: 4px;
 	box-sizing: border-box;
 	border: 1px solid var(--accent);
@@ -458,23 +462,32 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .medaillon-1
 	filter: brightness(0.88) saturate(0.85) sepia(0.1);
 }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .nom-1740 { margin: 0; font-family: 'Grenze Gotisch', serif; font-size: 24px; font-weight: 500; line-height: 1.05; color: var(--texte-clair); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .fc-1740 { margin: 2px 0 8px; font-size: 14px; font-style: italic; color: var(--texte-doux); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; font-size: 14px; }
+/* Colonne du portrait : faceclaim et personne qui joue dessous */
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .cote-1740 { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; text-align: center; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .fc-1740 { margin: 10px 0 0; font-size: 15px; font-style: italic; line-height: 1.25; color: var(--texte-clair); overflow-wrap: anywhere; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .joueur-1740 { margin: 2px 0 0; font-family: 'Alegreya SC', serif; font-size: 14px; line-height: 1.2; letter-spacing: 0.06em; color: var(--texte-doux); overflow-wrap: anywhere; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .infos-1740 { min-width: 0; }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; font-size: 16px; line-height: 1.35; }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 > span { padding: 3px 0; border-bottom: 1px dotted var(--ligne); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 13px; letter-spacing: 0.06em; color: var(--texte-doux); }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--texte-doux); }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .pacte-1740 {
 	display: inline-block;
-	margin-top: 8px;
+	margin: 6px 0 8px;
 	padding: 1px 9px;
 	border: 1px solid #6A5A44;
 	background: var(--fond-nuit);
 	font-family: 'Alegreya SC', serif;
-	font-size: 13px;
+	font-size: 15px;
 	letter-spacing: 0.08em;
 	color: var(--ocre-doux);
 }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .pacte-1740.sans { color: var(--texte-doux); border-color: var(--ligne); }
-:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .mort-1740 { margin-top: 6px; font-size: 14px; font-style: italic; color: var(--ocre-doux); }
+:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .mort-1740 { margin-top: 6px; font-size: 15px; font-style: italic; color: var(--ocre-doux); }
+/* Couleur du groupe (posée par le JS dans --ame) : nom, premier cadre et losanges du portrait */
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .nom-1740 { color: var(--ame, var(--texte-clair)) !important; }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .medaillon-1740 { border-color: var(--ame, var(--accent)); }
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .medaillon-1740::before,
+html body#modernbb :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .medaillon-1740::after { border-color: var(--ame, var(--accent)); }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740.defunte { opacity: 0.72; }
 :is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740.defunte .medaillon-1740 img { filter: grayscale(1) brightness(0.8); }
 
@@ -509,6 +522,7 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .medaillon-1
 	:is(.postbody, #preview, .balises-1740) .content .ames-1740 { grid-template-columns: 1fr; }
 	:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 { grid-template-columns: 1fr; justify-items: center; text-align: center; }
 	:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .ch-1740 { text-align: left; }
+	:is(.postbody, #preview, .balises-1740) .content .fiche-ame-1740 .infos-1740 { width: 100%; }
 	:is(.postbody, #preview, .balises-1740) .content .compte-1740 { margin-left: 0; }
 }
 
@@ -1104,7 +1118,7 @@ html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-tete
 }
 :is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; max-width: 460px; font-size: 16px; }
 :is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 > span { padding: 3px 0; border-bottom: 1px dotted var(--ligne); }
-:is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.06em; color: var(--texte-doux); }
+:is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ch-1740 > .l-1740 { font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--texte-doux); }
 html body#modernbb :is(.postbody, #preview, .balises-1740) .content .carnet-tete-1740 .ct-compte-1740 { margin: 12px 0 0 !important; font-family: 'Alegreya SC', serif !important; font-size: 14px; letter-spacing: 0.08em; color: var(--ocre-doux); }
 
 /* Filtres */

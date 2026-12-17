@@ -2635,3 +2635,257 @@ function infoAlmanach() {
   r.rode = Object.keys(parNom).map(function (n) { return parNom[n]; });
   return r;
 }
+
+// =====================================================================
+//  LE VEILLEUR — Étape 8 : le registre des âmes
+//  Le premier message du sujet SUJET_REGISTRE est réécrit à partir de l'onglet
+//  Personnages (liste, pacte) et des profils (portrait, faceclaim, genre, âge…).
+//  Les décès de la Chronique y figurent, et chaque nouveau décès reçoit un avis
+//  posté dans le sujet. Une fois par jour (installerRegistre), ou à la main (majRegistre).
+//  Le Veilleur doit pouvoir modifier ce premier message : il en est l'auteur,
+//  ou il modère le forum du registre.
+// =====================================================================
+
+function preparerRegistre() {
+  ajouterReglage('SUJET_REGISTRE', 25, 'Numéro du sujet du registre des âmes (premier message tenu par le Veilleur)');
+  ajouterReglage('GROUPES_REGISTRE', '', 'Numéros des groupes de personnages validés, séparés par des virgules (vide : tous les groupes du forum)');
+  ajouterReglage('HORS_REGISTRE', "L'Ancien, Le Veilleur", 'Comptes qui ne sont pas des personnages, séparés par des virgules : ils restent hors du registre');
+  colonnes(onglet('Chronique', true), ['Date', 'Type', 'Personnages', 'Note', 'Genre', 'Annoncé'], true);
+  Logger.log('Registre prêt. Lance majRegistre pour un premier essai, puis installerRegistre pour la mise à jour quotidienne.');
+}
+
+function installerRegistre() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'majRegistre') { ScriptApp.deleteTrigger(t); }
+  });
+  ScriptApp.newTrigger('majRegistre').timeBased().everyHours(6).create();
+  Logger.log('Registre : mise à jour toutes les 6 heures.');
+}
+
+// « Höst 1740 » pour une vraie date, d'après l'onglet Almanach
+function saisonDeDate(d) {
+  var saisons = lireAlmanach();
+  var k = d ? indexSaison(saisons, d) : -1;
+  return k === -1 ? '' : saisons[k].saison + (saisons[k].annee ? ' ' + saisons[k].annee : '');
+}
+
+// Accorde « Marié·e », « Veuf·ve »… selon le genre du profil
+function accorder(t, genre) {
+  var g = simplifier(genre);
+  var f = /^(femme|f|elle)/.test(g), h = /^(homme|h|il|m)/.test(g);
+  if (!f && !h) { return t; }
+  return String(t).replace(/Veuf·ve/gi, f ? 'Veuve' : 'Veuf').replace(/([A-Za-zÀ-ÿ])·e(s?)(?![A-Za-zÀ-ÿ])/g, function (m, a, s) { return a + (f ? 'e' : '') + s; });
+}
+
+function ameDe(ligne, R, iCarnet, protections, deces, jar) {
+  var membre = parseInt(ligne[0], 10);
+  var nom = texte(ligne[1]);
+  var html = lirePage('/u' + membre, jar);
+  var champ = function (n) { return texteChampProfil(html, n); };
+  var portrait = (/class="vp-portrait-1740"[^>]*>\s*(?:<a[^>]*>\s*)?<img[^>]*src="([^"]+)"/.exec(html) || [])[1] || '';
+  var genre = champ('Genre');
+  var situation = accorder(champ('Situation'), genre);
+  var conjoint = champ('Conjoint');
+  var union = situation;
+  if (situation && conjoint && !/c[eé]libat/i.test(situation)) {
+    union += ((/veu[fv]|s[eé]par|divor/i.test(situation) ? ' de ' : ' à ') + conjoint)
+      .replace(/ à Le /, ' au ').replace(/ à Les /, ' aux ').replace(/ de Le /, ' du ').replace(/ de Les /, ' des ');
+  }
+  var pacte = oui(ligne[2]) ? texte(ligne[4]) : (protections[membre] || '');
+  var age = champ('Âge');
+  var l = ['Nom : ' + nom];
+  if (GROUPE_DU_MEMBRE[membre]) { l.push('Groupe : ' + GROUPE_DU_MEMBRE[membre]); }
+  if (portrait) { l.push('Portrait : ' + portrait); }
+  [['Faceclaim', champ('Faceclaim')], ['Genre', genre], ['Âge', age], ['Occupation', champ('Occupation')], ['Demeure', champ('Demeure')],
+   ['Union', union], ['Enfants', champ('Enfant')], ['Pacte', pacte || 'Aucun'], ['Joué par', champ('Pseudo')]].forEach(function (c) {
+    if (c[1]) { l.push(c[0] + ' : ' + String(c[1]).replace(/\s*\n\s*/g, ' ')); }
+  });
+  var d = deces[simplifier(nom)];
+  if (d) { l.push('Décès : ' + d.saison); }
+  return '<div class="ame">\n' + l.join('\n') + '\n</div>';
+}
+
+function majRegistre() {
+  var verrou = LockService.getScriptLock();
+  if (!verrou.tryLock(120000)) { Logger.log('Le Veilleur est occupé : le registre attendra.'); return; }
+  try {
+    var R = lireReglages();
+    var sujet = parseInt(R.SUJET_REGISTRE, 10);
+    if (!sujet) { Logger.log('Réglage SUJET_REGISTRE manquant : lance preparerRegistre.'); return; }
+    var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
+    var jar = {};
+    connecterVeilleur(jar);
+
+    // Décès de la Chronique, par nom
+    var deces = {}, aAnnoncer = [];
+    var fc = onglet('Chronique', true);
+    var vc = fc.getDataRange().getValues();
+    var cc = {};
+    ['Date', 'Type', 'Personnages', 'Note', 'Genre', 'Annoncé'].forEach(function (n) { cc[n] = indexTete(vc[0], n); });
+    for (var i = 1; i < vc.length; i++) {
+      if (!/^d[eé]c[eè]s/i.test(texte(vc[i][cc['Type']]))) { continue; }
+      var d = dateDe(vc[i][cc['Date']]);
+      var info = { saison: saisonDeDate(d) || (d ? jourIso(d) : ''), note: cc['Note'] === -1 ? '' : texte(vc[i][cc['Note']]), genre: cc['Genre'] === -1 ? '' : texte(vc[i][cc['Genre']]), rang: i + 1 };
+      String(vc[i][cc['Personnages']] || '').split(/\s*(?:,|\bet\b)\s*/).filter(String).forEach(function (n) {
+        deces[simplifier(n)] = info;
+        if (cc['Annoncé'] !== -1 && !texte(vc[i][cc['Annoncé']])) { aAnnoncer.push({ nom: n.trim(), info: info }); }
+      });
+    }
+    // Pacte des personnages protégés sans être gardien·ne
+    var protections = {};
+    lignesDe('Protections').forEach(function (l) { var m = parseInt(l[0], 10); if (m > 0 && !protections[m] && texte(l[3])) { protections[m] = texte(l[3]); } });
+
+    var ames = [], occupations = {};
+    var exclus = String(R.HORS_REGISTRE || "L'Ancien, Le Veilleur").split(',').map(function (n) { return simplifier(n); }).filter(String);
+    exclus.push(simplifier(pseudo));
+    // Les personnages validés sont les membres des groupes : les nouveaux sont ajoutés à l'onglet Personnages
+    var valides = membresDesGroupes(R.GROUPES_REGISTRE, jar);
+    var fp = onglet('Personnages');
+    var lignes = lignesDe('Personnages');
+    var connus = {};
+    lignes.forEach(function (l) { var m = parseInt(l[0], 10); if (m > 0) { connus[m] = l; } });
+    Object.keys(valides).forEach(function (m) {
+      if (connus[m] || exclus.indexOf(simplifier(valides[m])) !== -1) { return; }
+      fp.appendRow([parseInt(m, 10), valides[m]]);
+      connus[m] = [parseInt(m, 10), valides[m]];
+      lignes.push(connus[m]);
+      Logger.log('Nouveau personnage ajouté à l\'onglet Personnages : ' + valides[m]);
+    });
+    var trouves = Object.keys(valides).length;
+    lignes.forEach(function (l) {
+      if (!(parseInt(l[0], 10) > 0) || !texte(l[1])) { return; }
+      if (exclus.indexOf(simplifier(l[1])) !== -1) { return; }
+      // Hors des groupes (pas encore validé·e, ou parti·e) : pas dans le registre
+      if (trouves && !valides[parseInt(l[0], 10)]) { return; }
+      if (valides[parseInt(l[0], 10)]) { l = l.slice(); l[1] = valides[parseInt(l[0], 10)]; }
+      var a = ameDe(l, R, 0, protections, deces, jar);
+      ames.push(a);
+      occupations[simplifier(l[1])] = (/Occupation : ([^\n]*)/.exec(a) || [])[1] || '';
+      Utilities.sleep(300);
+    });
+    var bloc = '<div class="registre">\n\n' + ames.join('\n\n') + '\n\n</div>';
+
+    // Réécriture du premier message, seulement s'il a changé
+    var premier = messagesSujet(sujet, jar, pseudo)[0];
+    if (!premier) { Logger.log('Registre : sujet ' + sujet + ' introuvable.'); return; }
+    var adresse = URL_FORUM + '/post?p=' + premier.id + '&mode=editpost';
+    var page = UrlFetchApp.fetch(adresse, { headers: { Cookie: enteteCookie(jar) }, muteHttpExceptions: true });
+    gererCookies(page, jar);
+    var html = page.getContentText();
+    var form = extraireFormulaire(html, 'message');
+    var actuel = /<textarea[^>]*\sname="message"[^>]*>([\s\S]*?)<\/textarea>/i.exec(html);
+    if (!form || !actuel) {
+      Logger.log('Registre : le Veilleur ne peut pas modifier le premier message du sujet ' + sujet + '. Il doit en être l\'auteur ou modérer ce forum.');
+      return;
+    }
+    var texteActuel = decoderTextarea(actuel[1]);
+    var debut = texteActuel.indexOf('<div class="registre">');
+    var nouveau;
+    if (debut === -1) {
+      // Premier passage (message temporaire) : le Veilleur pose toute la page.
+      // Ensuite, seul le bloc du registre est réécrit : le bandeau et l'introduction peuvent être modifiés à la main.
+      nouveau = '<div class="page">\n' +
+        '<div class="bandeau">\n<div class="surtitre">Qui vit, qui s\'unit, qui a pactisé</div>\n<div class="grand-titre">Le registre des âmes</div>\n</div>\n\n' +
+        '<div class="texte lettrine centre">Ici sont consignées les âmes de Skuggfors : qui y vit, qui s\'y unit, qui a pactisé, et qui s\'en est allé·e. Le Veilleur tient ce registre à jour.</div>\n\n' +
+        bloc + '\n</div>';
+    } else {
+      // Seul le bloc du registre change : ce qui précède (bandeau, introduction) et ce qui suit restent
+      var fin = finDeDiv(texteActuel, debut);
+      nouveau = texteActuel.slice(0, debut) + bloc + texteActuel.slice(fin);
+    }
+    if (nouveau.replace(/\s+/g, ' ') !== texteActuel.replace(/\s+/g, ' ')) {
+      envoyerFormulaire(form, nouveau, adresse, jar);
+      Logger.log('Registre mis à jour : ' + ames.length + ' âme(s).');
+    } else {
+      Logger.log('Registre : rien de nouveau.');
+    }
+
+    // Avis de décès pour les décès pas encore annoncés
+    aAnnoncer.forEach(function (x, n) {
+      Utilities.sleep(nombre(R.PAUSE_SECONDES, 30) * 1000);
+      var occ = occupations[simplifier(x.nom)];
+      var verbe = accorder('s\'est éteint·e', x.info.genre);
+      var msg = x.nom + (occ ? ', ' + occ.charAt(0).toLowerCase() + occ.slice(1) + ',' : '') + ' ' + verbe + (x.info.note ? ', ' + x.info.note : '') + '.';
+      posterReponse(sujet, '<div class="avis-deces">' + msg + '|' + x.info.saison + '</div>', jar);
+      fc.getRange(x.info.rang, cc['Annoncé'] + 1).setValue(new Date());
+      Logger.log('Avis de décès : ' + x.nom);
+    });
+  } finally {
+    verrou.releaseLock();
+  }
+}
+
+// Position juste après la balise </div> qui ferme le <div> commençant à « debut »
+function finDeDiv(t, debut) {
+  var re = /<div\b[^>]*>|<\/div>/gi;
+  re.lastIndex = debut;
+  var prof = 0, m;
+  while ((m = re.exec(t))) {
+    prof += m[0].charAt(1) === '/' ? -1 : 1;
+    if (prof === 0) { return re.lastIndex; }
+  }
+  return t.length;
+}
+
+// Groupe de chaque membre, rempli par membresDesGroupes : { numéro de membre : nom du groupe }
+var GROUPE_DU_MEMBRE = {};
+
+// Membres des groupes du forum : { numéro de membre : pseudo }
+// groupes : « 3, 5 » pour ne lire que ces groupes ; vide pour tous ceux de la page /groups
+function membresDesGroupes(groupes, jar) {
+  // « 8 », « g8 » ou « /g8-mains-nues » : on garde le numéro
+  var voulus = (String(groupes || '').match(/\d+/g) || []);
+  // Les adresses complètes des groupes (/g8-mains-nues) viennent de la page /groups
+  var chemins = {}, noms = {}, ids = [];
+  var liste = lirePage('/groups', jar);
+  var re = /<a[^>]*href=["'](?:https?:\/\/[^"'\/]+)?(\/g(\d+)-[^"'?#]*)["'][^>]*>([\s\S]*?)<\/a>/g, m;
+  while ((m = re.exec(liste))) {
+    if (!chemins[m[2]]) { chemins[m[2]] = m[1]; ids.push(m[2]); }
+    var n = decoderEntites(texteBrut(m[3])).trim();
+    if (n && !noms[m[2]]) { noms[m[2]] = n; }
+  }
+  // Nom d'un groupe : le texte de son lien, sinon son adresse (/g8-mains-nues → mains nues)
+  var nomGroupe = function (id) { return noms[id] || String(chemins[id] || '').replace(/^\/g\d+-/, '').replace(/-/g, ' '); };
+  if (voulus.length) { ids = voulus; }
+  var membres = {};
+  ids.forEach(function (id) {
+    var aLire = [chemins[id] || ('/g' + id + '-')], lues = {};
+    while (aLire.length && Object.keys(lues).length < 30) {
+      var chemin = aLire.shift();
+      if (lues[chemin]) { continue; }
+      lues[chemin] = true;
+      var html = lirePage(chemin, jar);
+      var re = /<a[^>]*href=["'](?:https?:\/\/[^"'\/]+)?\/u(\d+)[^"']*["'][^>]*>([\s\S]*?)<\/a>/g, m;
+      while ((m = re.exec(html))) {
+        var nom = decoderEntites(texteBrut(m[2])).trim();
+        if (nom && !membres[m[1]]) { membres[m[1]] = nom; GROUPE_DU_MEMBRE[m[1]] = nomGroupe(id); }
+      }
+      // Pages suivantes de la liste du groupe
+      var rp = new RegExp('href="(?:https?:\\/\\/[^"\\/]+)?(\\/g' + id + '(?:p\\d+)?-[^"]*?(?:start=\\d+)?)"', 'g');
+      while ((m = rp.exec(html))) { var c = m[1].replace(/&amp;/g, '&'); if (!lues[c]) { aLire.push(c); } }
+    }
+  });
+  return membres;
+}
+
+// Diagnostic : ce que le Veilleur voit des groupes (Exécuter, puis lire le journal)
+function testerGroupes() {
+  var R = lireReglages();
+  var jar = {};
+  connecterVeilleur(jar);
+  var liste = lirePage('/groups', jar);
+  Logger.log('/groups : ' + liste.length + ' caractères');
+  var liens = liste.match(/href=["'][^"']*\/g\d+[^"']*["']/g) || [];
+  Logger.log('Liens de groupes : ' + liens.join(' | '));
+  var ids = String(R.GROUPES_REGISTRE || '').split(/[,\s]+/).filter(String);
+  if (ids.length) {
+    var chemin = (new RegExp('href=["\'](\\/g' + ids[0].replace(/\D/g, '') + '-[^"\'?#]*)').exec(liste) || [])[1] || '';
+    var html = chemin ? lirePage(chemin, jar) : '';
+    Logger.log(chemin + ' : ' + html.length + ' caractères');
+    Logger.log('Liens de membres : ' + ((html.match(/href=["'][^"']*\/u\d+[^"']*["']/g) || []).join(' | ')));
+  } else if (!liens.length) {
+    var i = liste.search(/groupe|group/i);
+    Logger.log('Extrait : ' + liste.slice(Math.max(0, i - 200), i + 800));
+  }
+  Logger.log('Résultat : ' + JSON.stringify(membresDesGroupes(R.GROUPES_REGISTRE, jar)));
+}

@@ -114,7 +114,9 @@
 			if (deconnexion) { el.href = deconnexion.href; } else { el.style.display = 'none'; }
 		});
 
-		if (connecte) { initCompteurs(); initPanneauAvis(); initPanneauComptes(); }
+		if (connecte) { initCompteurs(); initPanneauAvis(); }
+		initPanneauComptes();   // aussi pour les visiteurs : les comptes gardés dans ce navigateur
+		if (connecte) { initJournal1740(); }
 	}
 
 	/* ------------------------------------------------------------------
@@ -252,10 +254,75 @@
 				'<a class="pa-tout" href="/profile?mode=editprofile&amp;page_profil=notifications">tout voir</a>' +
 				'<button type="button" class="pa-fermer" aria-label="Fermer">\u00D7</button>' +
 			'</div>' +
-			'<ul class="pa-liste"></ul>';
+			'<ul class="pa-liste"></ul>' +
+			'<div class="pa-pied" hidden>' +
+				'<button type="button" class="pa-lien" data-action="lus">Tout marquer comme lu</button>' +
+				'<button type="button" class="pa-lien" data-action="vider">Tout supprimer</button>' +
+			'</div>';
 		document.body.appendChild(panneau);
 		var liste = $('.pa-liste', panneau);
+		var pied = $('.pa-pied', panneau);
 		var nonLus = {};
+
+		// Suppression d'un avis comme le fait Forumactif (requête DELETE sur /notif),
+		// à partir de sa fiche dans la mémoire de la barre Forumactif
+		function supprimerAvis(liId) {
+			var cle = String(liId).replace(/^n/, '');
+			var store = (window.FA && FA.Notification && FA.Notification.getStore) ? FA.Notification.getStore() : null;
+			var fiche = store ? store[cle] : null;
+			if (!fiche || !fiche.text || !window.jQuery) { return Promise.resolve(false); }
+			return new Promise(function (ok) {
+				jQuery.ajax({
+					url: '/notif',
+					type: 'DELETE',
+					data: { id: fiche.text.id, channel: fiche.channel },
+					dataType: 'json',
+					success: function () {
+						try { delete store[cle]; } catch (e) { /* rien */ }
+						var li = document.getElementById(liId);
+						if (li && li.parentNode) { li.parentNode.removeChild(li); }
+						ok(true);
+					},
+					error: function () { ok(false); }
+				});
+			});
+		}
+
+		// Tout marquer comme lu : plus aucun avis en surbrillance
+		$('[data-action="lus"]', pied).addEventListener('click', function () {
+			try { if (window.FA && FA.Notification && FA.Notification.markAsRead) { FA.Notification.markAsRead(); } } catch (e) { /* rien */ }
+			nonLus = {};
+			rendre();
+		});
+		// Tout supprimer : un premier clic demande confirmation, le second supprime
+		// (chaque avis est retiré par Forumactif, l'un après l'autre)
+		var vider = $('[data-action="vider"]', pied);
+		var attente = null;
+		vider.addEventListener('click', function () {
+			if (!vider.classList.contains('a-confirmer')) {
+				vider.classList.add('a-confirmer');
+				vider.textContent = 'Confirmer la suppression';
+				attente = window.setTimeout(function () { vider.classList.remove('a-confirmer'); vider.textContent = 'Tout supprimer'; }, 4000);
+				return;
+			}
+			window.clearTimeout(attente);
+			vider.classList.remove('a-confirmer');
+			vider.textContent = 'Tout supprimer';
+			// Les avis sont supprimés l'un après l'autre, comme le ferait Forumactif
+			sources().map(function (li) { return li.id; }).reduce(function (c, id) {
+				return c.then(function () { return supprimerAvis(id); });
+			}, Promise.resolve()).then(function () {
+				nonLus = {};
+				rendre();
+				placer();
+			});
+			liste.innerHTML = '';
+			var vide = document.createElement('li');
+			vide.className = 'pa-vide';
+			vide.textContent = 'Suppression des avis\u2026';
+			liste.appendChild(vide);
+			pied.hidden = true;
+		});
 
 		function sources() {
 			return $$('#notif_list > li').filter(function (li) { return /^n\d+$/.test(li.id); });
@@ -264,6 +331,8 @@
 		function rendre() {
 			var items = sources().reverse(); // les plus récents d'abord
 			liste.innerHTML = '';
+			pied.hidden = !items.length;
+			$('[data-action="lus"]', pied).hidden = !Object.keys(nonLus).length;
 			if (!items.length) {
 				var vide = document.createElement('li');
 				vide.className = 'pa-vide';
@@ -294,8 +363,9 @@
 					b.addEventListener('click', function (e) {
 						e.preventDefault();
 						e.stopPropagation();
-						suppr.click(); // Forumactif supprime l'avis de son côté
+						var id = li.id;
 						if (el.parentNode) { el.parentNode.removeChild(el); }
+						supprimerAvis(id).then(function (ok) { if (!ok) { rendre(); } });
 					});
 					el.appendChild(b);
 				}
@@ -342,7 +412,11 @@
 		});
 		$('.pa-fermer', panneau).addEventListener('click', fermer);
 		panneau.addEventListener('click', function (e) { e.stopPropagation(); });
-		document.addEventListener('click', function () { if (!panneau.hidden) { fermer(); } });
+		document.addEventListener('click', function (e) {
+			// Les clics envoyés à la liste Forumactif (invisible) ne ferment pas la boîte
+			if (e.target && e.target.closest && e.target.closest('#notif_list, #fa_toolbar, #fa_notifications')) { return; }
+			if (!panneau.hidden) { fermer(); }
+		});
 		document.addEventListener('keydown', function (e) {
 			if (e.key === 'Escape' && !panneau.hidden) { fermer(); bouton.focus(); }
 		});
@@ -380,47 +454,670 @@
 		} catch (e) { return []; }
 	}
 	function ecrireComptes(liste) { ecrireStockage(CLE_COMPTES, JSON.stringify(liste)); }
-	function memeNom(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+	// Compare deux pseudos sans tenir compte de la casse, des espaces ni du genre d'apostrophe
+	function normePseudo(s) {
+		var t = document.createElement('textarea');
+		t.innerHTML = String(s || '');
+		return t.value.replace(/[\u2019\u2018\u02bc`]/g, '\'').replace(/\s+/g, ' ').trim().toLowerCase();
+	}
+	function memeNom(a, b) { return normePseudo(a) === normePseudo(b); }
 
-	// Lit, dans le code d'une page Forumactif, le pseudo du membre connecté
+	// Lit, dans le code d'une page Forumactif, le pseudo du membre connecté.
+	// Le pseudo peut contenir une apostrophe (L'Ancien) : on lit la chaîne entière, échappements compris.
 	function pseudoDansPage(html) {
 		var connecte = /session_logged_in["'\]]*\s*[:=]\s*["']?1/.test(html);
 		if (!connecte) { return ''; }
-		var m = html.match(/["']?username["'\]]*\s*[:=]\s*["']([^"']*)["']/);
-		return m ? m[1] : '';
+		var m = html.match(/["']?username["'\]]*\s*[:=]\s*"((?:\\.|[^"\\])*)"/) || html.match(/["']?username["'\]]*\s*[:=]\s*'((?:\\.|[^'\\])*)'/);
+		if (!m) { return ''; }
+		return m[1].replace(/\\u([0-9a-fA-F]{4})/g, function (x, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/\\(.)/g, '$1');
 	}
 
-	function deconnecterCompte() {
-		var liens = $$('a[href*="logout"]');
-		var lien = liens.filter(function (a) { return /tid=/.test(a.href); })[0] || liens[0];
-		var url = lien ? lien.href : '/login?logout=1';
-		return fetch(url, { credentials: 'same-origin' }).catch(function () { /* on continue */ });
+	// Déconnexion, vérifiée : si la session est encore ouverte, on reprend le lien de
+	// déconnexion dans une page fraîche (son jeton change d'une session à l'autre) et on réessaie
+	function lienDeconnexion(racine) {
+		var liens = Array.prototype.slice.call(racine.querySelectorAll('a[href*="logout"]'));
+		var lien = liens.filter(function (a) { return /tid=/.test(a.getAttribute('href')); })[0] || liens[0];
+		return lien ? lien.getAttribute('href') : '/login?logout=1';
+	}
+	function deconnecterCompte(essai) {
+		essai = essai || 1;
+		var url = essai === 1 ? lienDeconnexion(document) : null;
+		var etape = url ? Promise.resolve(url) : fetch('/?_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
+			.then(function (r) { return r.text(); })
+			.then(function (html) { return lienDeconnexion(new DOMParser().parseFromString(html, 'text/html')); });
+		return etape.then(function (u) {
+			return fetch(u, { credentials: 'same-origin', cache: 'no-store' });
+		}).then(function () {
+			return fetch('/?_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
+		}).then(function (r) { return r.text(); }).then(function (html) {
+			if (pseudoDansPage(html) && essai < 3) { return attendre1740(500).then(function () { return deconnecterCompte(essai + 1); }); }
+			return null;
+		}).catch(function () { /* on continue */ });
 	}
 
-	function connecterCompte(compte) {
-		var corps = new URLSearchParams();
-		corps.set('username', compte.nom);
-		corps.set('password', compte.mdp || '');
-		corps.set('autologin', 'on');
-		corps.set('redirect', '');
-		corps.set('login', 'Connexion');
-		return fetch('/login', {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-			body: corps.toString()
+	function attendre1740(ms) { return new Promise(function (ok) { window.setTimeout(ok, ms); }); }
+
+	// Connexion comme le formulaire de Forumactif : on lit d'abord la page de connexion
+	// pour reprendre ses champs cachés et son adresse d'envoi, puis on vérifie qui est connecté.
+	// Un second essai est fait après une courte pause si le premier ne passe pas.
+	function connecterCompte(compte, essai) {
+		essai = essai || 1;
+		return fetch('/login', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
+			var doc = new DOMParser().parseFromString(html, 'text/html');
+			var champ = doc.querySelector('form input[name="password"]');
+			var form = champ ? champ.form || champ.closest('form') : null;
+			var corps = new URLSearchParams();
+			if (form) {
+				Array.prototype.forEach.call(form.querySelectorAll('input[type="hidden"]'), function (i) { if (i.name) { corps.set(i.name, i.value); } });
+			}
+			corps.set('username', compte.nom);
+			corps.set('password', compte.mdp || '');
+			corps.set('autologin', 'on');
+			if (!corps.has('redirect')) { corps.set('redirect', ''); }
+			corps.set('login', 'Connexion');
+			var action = form && form.getAttribute('action') ? form.getAttribute('action') : '/login';
+			return fetch(action, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body: corps.toString()
+			});
 		}).then(function () {
 			// Vérification : qui est connecté maintenant ?
-			return fetch('/', { credentials: 'same-origin', cache: 'no-store' });
+			return fetch('/?_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
 		}).then(function (r) { return r.text(); }).then(function (html) {
-			return memeNom(pseudoDansPage(html), compte.nom);
-		}).catch(function () { return false; });
+			if (memeNom(pseudoDansPage(html), compte.nom)) { return true; }
+			if (essai < 2) { return attendre1740(1500).then(function () { return connecterCompte(compte, essai + 1); }); }
+			return false;
+		}).catch(function () {
+			return essai < 2 ? attendre1740(1500).then(function () { return connecterCompte(compte, essai + 1); }) : false;
+		});
+	}
+
+	/* ------------------------------------------------------------------
+	   2 quinquies. Journal des récits
+	   Le signet après le titre d'un sujet le fait suivre par le personnage
+	   connecté. Le bouton « Journal » de la barre ouvre un panneau à deux
+	   onglets : « À ton tour » (quelqu'un d'autre a posté en dernier) et
+	   « Répondu » (le personnage a posté en dernier). Avec le widget
+	   multi-comptes, le panneau montre aussi les récits des autres
+	   personnages, et un clic sur l'un d'eux change de compte.
+	   Les listes sont gardées dans le projet Firebase du Journal
+	   (presages/<numéro du membre>/<numéro du sujet>) : elles suivent
+	   le membre d'un appareil à l'autre.
+	   ------------------------------------------------------------------ */
+	var JOURNAL_1740 = {
+		cleApi: 'AIzaSyAF4FNjYWEDnmhPyk38ooTz6tm1y5sTpNI',
+		base: 'https://journal-de-notifications-default-rtdb.firebaseio.com',
+		max: 60,            // récits suivis au maximum par personnage
+		intervalle: 5,      // minutes entre deux vérifications d'un même sujet
+		parPassage: 4       // sujets vérifiés à chaque passage
+	};
+
+	function initJournal1740() {
+		var u = window._userdata || {};
+		var moi = String(parseInt(u.user_id, 10) || '');
+		if (!moi || moi === '-1') { return; }
+		var bouton = $('#barre-1740 [data-outil="journal"]');
+		var memo = 'journal1740-';
+		// Les listes de Présages sont rangées à part de celles du forum test : presages/<numéro du membre>
+		var CHEMIN_J = 'presages/';
+		var jeton = null;
+
+		// Personnages : celui qui est connecté, puis les comptes du widget qui ont un numéro
+		function personnages() {
+			var liste = [{ id: moi, nom: u.username || 'Moi', compte: null }];
+			lireComptes().forEach(function (c) {
+				var id = String(parseInt(c.id, 10) || '');
+				if (id && id !== moi && !liste.some(function (p) { return p.id === id; })) {
+					liste.push({ id: id, nom: c.nom, compte: c });
+				}
+			});
+			return liste;
+		}
+		var persos = personnages();
+		var donnees = {};          // id du personnage -> { id du sujet -> fiche }
+		var filtre = 'tous', onglet = 'ton';
+
+		/* ---------- Firebase (API REST, connexion anonyme) ---------- */
+		function lireJ(cle) { try { return JSON.parse(lireStockage(memo + cle)); } catch (e) { return null; } }
+		function ecrireJ(cle, v) { ecrireStockage(memo + cle, typeof v === 'string' ? v : JSON.stringify(v)); }
+		function obtenirJeton() {
+			if (jeton && jeton.expire > Date.now() + 60000) { return Promise.resolve(jeton.id); }
+			var garde = lireJ('auth-jeton');
+			if (garde && garde.expire > Date.now() + 60000) { jeton = garde; return Promise.resolve(jeton.id); }
+			var rafraichir = lireStockage(memo + 'auth-rafraichir');
+			var demande = rafraichir ? fetch('https://securetoken.googleapis.com/v1/token?key=' + JOURNAL_1740.cleApi, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rafraichir)
+			}).then(function (r) { return r.json(); }).then(function (d) {
+				if (!d.id_token) { throw new Error('session expirée'); }
+				return { id: d.id_token, rafraichir: d.refresh_token, duree: d.expires_in };
+			}) : Promise.reject(new Error('aucune session'));
+			return demande.catch(function () {
+				return fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + JOURNAL_1740.cleApi, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ returnSecureToken: true })
+				}).then(function (r) { return r.json(); }).then(function (d) {
+					if (!d.idToken) { throw new Error('connexion à Firebase impossible'); }
+					return { id: d.idToken, rafraichir: d.refreshToken, duree: d.expiresIn };
+				});
+			}).then(function (r) {
+				jeton = { id: r.id, expire: Date.now() + parseInt(r.duree, 10) * 1000 };
+				ecrireJ('auth-jeton', jeton);
+				ecrireStockage(memo + 'auth-rafraichir', r.rafraichir);
+				return jeton.id;
+			});
+		}
+		function requete(methode, chemin, corps, garder) {
+			return obtenirJeton().then(function (t) {
+				var o = { method: methode, headers: {} };
+				if (garder) { o.keepalive = true; }
+				if (corps !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(corps); }
+				return fetch(JOURNAL_1740.base + '/' + chemin + '.json?auth=' + encodeURIComponent(t), o);
+			}).then(function (r) {
+				if (r.status === 401) { jeton = null; ecrireStockage(memo + 'auth-jeton', ''); }
+				if (!r.ok) { throw new Error('Firebase a refusé la demande (' + r.status + ')'); }
+				return r.json();
+			});
+		}
+		function modifier(perso, sid, ch, garder) {
+			var f = donnees[perso] && donnees[perso][sid];
+			if (!f) { return Promise.resolve(); }
+			Object.keys(ch).forEach(function (k) { f[k] = ch[k]; });
+			rendre();
+			if (!panneau.hidden) { placer(); }
+			return requete('PATCH', CHEMIN_J + perso + '/' + sid, ch, garder).catch(signaler);
+		}
+		function retirer(perso, sid) {
+			if (donnees[perso]) { delete donnees[perso][sid]; }
+			rendre();
+			if (!panneau.hidden) { placer(); }
+			return requete('DELETE', CHEMIN_J + perso + '/' + sid).catch(signaler);
+		}
+		function signaler(e) {
+			if (window.console) { console.warn('Journal 1740 :', e); }
+			etat('Le journal n\u2019a pas pu se mettre à jour. Réessaie dans un moment.');
+		}
+
+		/* ---------- Lecture d'un sujet : son dernier message ---------- */
+		function lirePageSujet(chemin) {
+			return fetch(chemin, { credentials: 'same-origin' }).then(function (r) {
+				if (!r.ok) { throw new Error('page inaccessible (' + r.status + ')'); }
+				return r.text();
+			}).then(function (html) { return new DOMParser().parseFromString(html, 'text/html'); });
+		}
+		function analyserSujet(chemin) {
+			var sid = (/^\/t(\d+)/.exec(chemin) || [])[1];
+			return lirePageSujet(chemin).then(function (doc) {
+				var max = 0, motif = new RegExp('/t' + sid + 'p(\\d+)-');
+				$$('a[href]', doc).forEach(function (a) {
+					var m = motif.exec(a.getAttribute('href'));
+					if (m && a.getAttribute('href').indexOf('#') < 0) { max = Math.max(max, parseInt(m[1], 10)); }
+				});
+				if (!max) { return dernierMessage(doc, chemin); }
+				var page = chemin.replace(/^\/t(\d+)(?:p\d+)?-/, '/t$1p' + max + '-');
+				return lirePageSujet(page).then(function (doc2) { return dernierMessage(doc2, page); });
+			});
+		}
+		function dernierMessage(doc, page) {
+			var posts = $$('.post-1740[id^="p"]', doc).filter(function (p) { return /^p\d+$/.test(p.id); });
+			if (!posts.length) { posts = $$('[id^="p"]', doc).filter(function (p) { return /^p\d+$/.test(p.id) && $('.postprofile', p); }); }
+			if (!posts.length) { throw new Error('aucun message dans ' + page); }
+			var p = posts.reduce(function (a, b) { return parseInt(b.id.slice(1), 10) > parseInt(a.id.slice(1), 10) ? b : a; });
+			var num = parseInt(p.id.slice(1), 10);
+			var porte = $('.postprofile-avatar[data-id]', p);
+			var auteur = porte ? String(parseInt(porte.getAttribute('data-id'), 10) || '') : '';
+			if (!auteur) {
+				var lien = $$('.postprofile a[href]', p).filter(function (a) { return /\/u\d+/.test(a.getAttribute('href')); })[0];
+				auteur = lien ? (/\/u(\d+)/.exec(lien.getAttribute('href')) || [])[1] || '' : '';
+			}
+			var nom = $('.postprofile-name', p);
+			var img = $('.postprofile-avatar img', p);
+			var date = $('.topic-date', p);
+			var titre = $('.sujet-cadre-1740 h1.page-title a, h1.page-title', doc);
+			return {
+				dernier: num,
+				auteur: auteur,
+				pseudo: nom ? nom.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) : '',
+				avatar: img ? (img.getAttribute('src') || '').slice(0, 500) : '',
+				quand: date ? lireDate(date.textContent.replace(/\s+/g, ' ')) || 0 : 0,
+				titre: (titre ? titre.textContent : doc.title).replace(/\s+/g, ' ').trim().slice(0, 150),
+				urlDernier: page.replace(/#.*$/, '') + '#' + num
+			};
+		}
+
+		// Tous les sujets suivis, tous personnages confondus : { id du sujet -> [personnages] }
+		function sujetsSuivis() {
+			var s = {};
+			Object.keys(donnees).forEach(function (p) {
+				Object.keys(donnees[p] || {}).forEach(function (sid) { (s[sid] = s[sid] || []).push(p); });
+			});
+			return s;
+		}
+		function verifier(sid, vu) {
+			var qui = sujetsSuivis()[sid] || [];
+			if (!qui.length) { return Promise.resolve(); }
+			var f0 = donnees[qui[0]][sid];
+			return analyserSujet(f0.url).then(function (info) {
+				var v = lireJ('verifs') || {}; v[sid] = Date.now(); ecrireJ('verifs', v);
+				return appliquer(sid, info, vu, false);
+			}).catch(function (e) {
+				var v = lireJ('verifs') || {}; v[sid] = Date.now(); ecrireJ('verifs', v);
+				if (window.console) { console.warn('Journal 1740 : sujet ' + sid + ' non vérifié', e); }
+			});
+		}
+		// Reporte le dernier message d'un sujet dans la fiche de chaque personnage qui le suit.
+		// Une annonce en direct ne marque jamais le sujet comme lu, même s'il est ouvert :
+		// le nouveau message n'est pas encore affiché dans la page.
+		// seulementPlusRecent : un message plus ancien que celui déjà connu est ignoré (annonces en direct)
+		function appliquer(sid, info, vu, seulementPlusRecent) {
+			var qui = sujetsSuivis()[sid] || [];
+			return Promise.all(qui.map(function (p) {
+				var f = donnees[p][sid], maj = {};
+				var auteur = String(parseInt(info.auteur, 10) || '');
+				if (info.dernier !== f.dernier && !(seulementPlusRecent && info.dernier < (f.dernier || 0))) {
+					maj.dernier = info.dernier; maj.dernierAuteur = parseInt(auteur, 10) || 0;
+					if (info.urlDernier) { maj.urlDernier = info.urlDernier; }
+					if (info.pseudo) { maj.dernierPseudo = String(info.pseudo).slice(0, 40); }
+					if (info.avatar) { maj.dernierAvatar = String(info.avatar).slice(0, 500); }
+					if (info.quand) { maj.dernierQuand = info.quand; }
+					// Déplacement automatique, seulement quand il y a du nouveau
+					if (auteur === p) { maj.onglet = 'rep'; maj.dernierVu = info.dernier; } else { maj.onglet = 'ton'; }
+				}
+				if (info.titre && info.titre !== f.titre) { maj.titre = String(info.titre).slice(0, 150); }
+				if (vu && p === moi && f.dernierVu !== (maj.dernier || f.dernier)) { maj.dernierVu = maj.dernier || f.dernier; }
+				return Object.keys(maj).length ? modifier(p, sid, maj) : null;
+			})).then(function () { ecrireJ('copie', donnees); });
+		}
+
+		/* ---------- En direct ----------
+		   Quand un membre arrive sur la dernière page d'un sujet (c'est le cas juste
+		   après avoir posté), son navigateur annonce le dernier message dans
+		   « activite/<numéro du sujet> ». Les navigateurs ouverts l'écoutent et
+		   mettent le journal à jour aussitôt, sans relire le sujet. */
+		function annoncerIci() {
+			if (!sujetIci) { return; }
+			var max = 0, motif = new RegExp('/t' + sujetIci.id + 'p(\\d+)-');
+			$$('a[href]').forEach(function (a) {
+				var m = motif.exec(a.getAttribute('href'));
+				if (m && a.getAttribute('href').indexOf('#') < 0) { max = Math.max(max, parseInt(m[1], 10)); }
+			});
+			var ici = parseInt((/^\/t\d+p(\d+)-/.exec(location.pathname) || [])[1] || '0', 10);
+			if (ici < max) { return; } // pas la dernière page
+			var info;
+			try { info = dernierMessage(document, location.pathname); } catch (e) { return; }
+			var deja = lireJ('annonces') || {};
+			if (deja[sujetIci.id] >= info.dernier) { return; }
+			requete('PUT', 'activite/' + sujetIci.id, {
+				dernier: info.dernier, auteur: parseInt(info.auteur, 10) || 0, pseudo: info.pseudo, avatar: info.avatar,
+				url: info.urlDernier, titre: info.titre, quand: { '.sv': 'timestamp' }
+			}).then(function () {
+				deja[sujetIci.id] = info.dernier;
+				var cles = Object.keys(deja);
+				if (cles.length > 200) { cles.slice(0, cles.length - 200).forEach(function (k) { delete deja[k]; }); }
+				ecrireJ('annonces', deja);
+			}).catch(function (e) {
+				// Annonce refusée (un message plus récent est déjà connu, par exemple) : sans conséquence
+				if (window.console) { console.info('Journal 1740 : annonce non faite', e); }
+			});
+		}
+
+		var flux = null;
+		function ecouter() {
+			if (!window.EventSource) { return; }
+			obtenirJeton().then(function (t) {
+				if (flux) { flux.close(); }
+				var depuis = Date.now() - 6 * 3600000;
+				flux = new EventSource(JOURNAL_1740.base + '/activite.json?auth=' + encodeURIComponent(t) +
+					'&orderBy=' + encodeURIComponent('"quand"') + '&startAt=' + depuis);
+				function recevoir(e) {
+					var d;
+					try { d = JSON.parse(e.data); } catch (err) { return; }
+					if (!d || !d.data) { return; }
+					var paquets = {};
+					if (d.path === '/') { paquets = d.data; }
+					else { var sid = d.path.replace(/^\//, '').split('/')[0]; paquets[sid] = d.data; }
+					var suivis = sujetsSuivis();
+					Object.keys(paquets).forEach(function (sid) {
+						var a = paquets[sid];
+						if (!suivis[sid] || !a || typeof a.dernier !== 'number') { return; }
+						appliquer(sid, { dernier: a.dernier, auteur: a.auteur, pseudo: a.pseudo, avatar: a.avatar, quand: a.quand,
+							urlDernier: a.url, titre: a.titre }, false, true);
+					});
+				}
+				flux.addEventListener('put', recevoir);
+				flux.addEventListener('patch', recevoir);
+				// Jeton expiré (toutes les heures) : on se reconnecte avec un jeton neuf
+				flux.addEventListener('auth_revoked', function () { flux.close(); jeton = null; window.setTimeout(ecouter, 1000); });
+				flux.addEventListener('cancel', function () { flux.close(); });
+			}).catch(function (e) { if (window.console) { console.warn('Journal 1740 : écoute impossible', e); } });
+		}
+
+		function verifierTous() {
+			var v = lireJ('verifs') || {}, t = Date.now();
+			var ids = Object.keys(sujetsSuivis())
+				.filter(function (sid) { return t - (v[sid] || 0) > JOURNAL_1740.intervalle * 60000; })
+				.sort(function (a, b) { return (v[a] || 0) - (v[b] || 0); })
+				.slice(0, JOURNAL_1740.parPassage);
+			return ids.reduce(function (c, sid) { return c.then(function () { return verifier(sid, false); }); }, Promise.resolve());
+		}
+
+		/* ---------- Signet dans la tête du sujet ---------- */
+		var sujetIci = (function () {
+			var m = /^\/t(\d+)(?:p\d+)?-/.exec(location.pathname);
+			return m ? { id: m[1], chemin: location.pathname.replace(/^\/t(\d+)p\d+-/, '/t$1-') } : null;
+		})();
+		var signet = null;
+		$$('#push-bell').forEach(function (c) { c.remove(); });
+		var titreIci = sujetIci ? $('.sujet-cadre-1740 h1.page-title') : null;
+		if (titreIci) {
+			signet = document.createElement('button');
+			signet.type = 'button';
+			signet.className = 'suivre-1740';
+			signet.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 3.5h10v17l-5-4-5 4z"></path></svg>';
+			signet.addEventListener('click', function (e) {
+				e.preventDefault();
+				var sid = sujetIci.id;
+				if (donnees[moi] && donnees[moi][sid]) { retirer(moi, sid); return; }
+				if (Object.keys(donnees[moi] || {}).length >= JOURNAL_1740.max) {
+					etat('Limite de ' + JOURNAL_1740.max + ' récits suivis atteinte. Retire un récit avant d\u2019en suivre un autre.');
+					ouvrir();
+					return;
+				}
+				signet.disabled = true;
+				analyserSujet(sujetIci.chemin).then(function (info) {
+					var fiche = {
+						titre: info.titre, url: sujetIci.chemin, urlDernier: info.urlDernier,
+						dernier: info.dernier, dernierVu: info.dernier, dernierAuteur: parseInt(info.auteur, 10) || 0,
+						dernierPseudo: info.pseudo, dernierAvatar: info.avatar, dernierQuand: info.quand,
+						onglet: info.auteur === moi ? 'rep' : 'ton', ajoute: { '.sv': 'timestamp' }
+					};
+					return requete('PUT', CHEMIN_J + moi + '/' + sid, fiche).then(function (f) {
+						(donnees[moi] = donnees[moi] || {})[sid] = f;
+						var v = lireJ('verifs') || {}; v[sid] = Date.now(); ecrireJ('verifs', v);
+						rendre();
+					});
+				}).catch(signaler).then(function () { signet.disabled = false; });
+			});
+			titreIci.insertBefore(signet, titreIci.firstChild);
+		}
+
+		/* ---------- Panneau ---------- */
+		var panneau = document.createElement('div');
+		panneau.id = 'panneau-journal-1740';
+		panneau.className = 'panneau-1740';
+		panneau.setAttribute('role', 'dialog');
+		panneau.setAttribute('aria-label', 'Journal des récits');
+		panneau.hidden = true;
+		panneau.innerHTML =
+			'<div class="pa-tete"><span class="pa-titre">Journal des récits</span>' +
+			'<button type="button" class="pa-fermer" aria-label="Fermer">\u00D7</button></div>' +
+			'<div class="pj-persos"></div>' +
+			'<div class="pj-onglets" role="tablist">' +
+				'<button type="button" role="tab" class="pj-onglet" data-onglet="ton"></button>' +
+				'<button type="button" role="tab" class="pj-onglet" data-onglet="rep"></button>' +
+			'</div>' +
+			'<ul class="pa-liste"></ul>' +
+			'<p class="pj-etat" aria-live="polite" hidden></p>';
+		document.body.appendChild(panneau);
+		var zonePersos = $('.pj-persos', panneau);
+		var liste = $('.pa-liste', panneau);
+		var zoneEtat = $('.pj-etat', panneau);
+		$('.pa-fermer', panneau).style.marginLeft = 'auto';
+		$$('.pj-onglet', panneau).forEach(function (b) {
+			b.addEventListener('click', function () { onglet = b.getAttribute('data-onglet'); rendre(); placer(); });
+		});
+
+		function etat(t) { zoneEtat.textContent = t || ''; zoneEtat.hidden = !t; }
+		function estNouveau(p, f) { return !!f.dernier && f.dernier !== f.dernierVu && String(f.dernierAuteur) !== p; }
+		function quandCourt(ms) {
+			if (!ms) { return ''; }
+			var d = new Date(ms), auj = new Date();
+			var jour = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+			var ecart = Math.round((jour(auj) - jour(d)) / 86400000);
+			if (ecart === 0) { return 'aujourd\u2019hui'; }
+			if (ecart === 1) { return 'hier'; }
+			var deux = function (n) { return (n < 10 ? '0' : '') + n; };
+			return deux(d.getDate()) + '/' + deux(d.getMonth() + 1) + '/' + d.getFullYear();
+		}
+		function nomDe(p) { var x = persos.filter(function (q) { return q.id === p; })[0]; return x ? x.nom : ''; }
+
+		function rendre() {
+			// Sceau de la barre : nouveaux messages de tous les personnages
+			var total = 0;
+			persos.forEach(function (p) {
+				Object.keys(donnees[p.id] || {}).forEach(function (sid) { if (estNouveau(p.id, donnees[p.id][sid])) { total++; } });
+			});
+			if (bouton) {
+				var sceau = $('[data-compteur="journal"]', bouton);
+				if (!sceau) { sceau = document.createElement('span'); sceau.className = 'sceau'; sceau.setAttribute('data-compteur', 'journal'); bouton.appendChild(sceau); }
+				if (total) { sceau.textContent = total > 99 ? '99+' : String(total); sceau.removeAttribute('data-vide'); }
+				else { sceau.textContent = ''; sceau.setAttribute('data-vide', ''); }
+			}
+			// Signet
+			if (signet) {
+				var suivi = !!(donnees[moi] && donnees[moi][sujetIci.id]);
+				signet.setAttribute('aria-pressed', suivi ? 'true' : 'false');
+				signet.title = suivi ? 'Ne plus suivre ce récit' : 'Suivre ce récit dans le journal';
+				signet.setAttribute('aria-label', signet.title);
+			}
+			// Personnages
+			zonePersos.innerHTML = '';
+			zonePersos.hidden = persos.length < 2;
+			if (filtre !== 'tous' && !persos.some(function (p) { return p.id === filtre; })) { filtre = 'tous'; }
+			[{ id: 'tous', nom: 'Tous' }].concat(persos).forEach(function (p) {
+				var b = document.createElement('button');
+				b.type = 'button';
+				b.className = 'pj-perso';
+				b.textContent = p.nom;
+				b.title = p.id === 'tous' ? 'Tous mes personnages' : p.nom;
+				b.setAttribute('aria-pressed', filtre === p.id ? 'true' : 'false');
+				if (p.id !== 'tous' && Object.keys(donnees[p.id] || {}).some(function (sid) { return estNouveau(p.id, donnees[p.id][sid]); })) {
+					var pt = document.createElement('span'); pt.className = 'pj-point'; pt.setAttribute('aria-hidden', 'true'); b.appendChild(pt);
+				}
+				b.addEventListener('click', function () { filtre = p.id; rendre(); });
+				zonePersos.appendChild(b);
+			});
+			// Fiches visibles
+			var toutes = [];
+			persos.forEach(function (p) {
+				if (filtre !== 'tous' && filtre !== p.id) { return; }
+				Object.keys(donnees[p.id] || {}).forEach(function (sid) { toutes.push({ p: p.id, sid: sid, f: donnees[p.id][sid] }); });
+			});
+			var compte = { ton: 0, rep: 0 };
+			toutes.forEach(function (x) { compte[x.f.onglet === 'rep' ? 'rep' : 'ton']++; });
+			$$('.pj-onglet', panneau).forEach(function (b) {
+				var k = b.getAttribute('data-onglet');
+				b.innerHTML = (k === 'ton' ? 'À ton tour' : 'Répondu') + ' <span class="pj-nb">(' + compte[k] + ')</span>';
+				b.setAttribute('aria-selected', k === onglet ? 'true' : 'false');
+			});
+			var visibles = toutes.filter(function (x) { return (x.f.onglet === 'rep' ? 'rep' : 'ton') === onglet; });
+			visibles.sort(function (a, b) {
+				var na = estNouveau(a.p, a.f), nb = estNouveau(b.p, b.f);
+				if (na !== nb) { return na ? -1 : 1; }
+				return (b.f.dernier || 0) - (a.f.dernier || 0);
+			});
+			liste.innerHTML = '';
+			if (!visibles.length) {
+				var vide = document.createElement('li');
+				vide.className = 'pa-vide';
+				vide.textContent = onglet === 'ton' ? 'Aucun récit ne t\u2019attend. Ouvre un sujet et clique sur le signet après son titre.' : 'Les récits où tu as répondu apparaîtront ici.';
+				liste.appendChild(vide);
+				return;
+			}
+			visibles.forEach(function (x) { liste.appendChild(ligne(x.p, x.sid, x.f)); });
+			ajusterListe();
+		}
+
+		// La liste s'arrête pile à la fin du 3e récit ; les suivants défilent
+		function ajusterListe() {
+			if (panneau.hidden) { return; }
+			var lis = $$('.pj-sujet', liste);
+			if (lis.length <= 3) { liste.style.maxHeight = ''; return; }
+			var h = 0;
+			lis.slice(0, 3).forEach(function (li) { h += li.getBoundingClientRect().height; });
+			// - 1 px : le pointillé sous le 3e récit reste caché sous le bord de la boîte
+			liste.style.maxHeight = (Math.round(h) - 1) + 'px';
+		}
+
+		function ligne(p, sid, f) {
+			var li = document.createElement('li');
+			li.className = 'pj-sujet';
+			var neuf = estNouveau(p, f);
+			li.setAttribute('data-etat', neuf ? 'nouveau' : 'lu');
+			var pastille = document.createElement('button');
+			pastille.type = 'button';
+			pastille.className = 'pj-pastille';
+			if (neuf) {
+				pastille.title = 'Marquer comme lu';
+				pastille.setAttribute('aria-label', 'Marquer « ' + (f.titre || '') + ' » comme lu');
+				pastille.addEventListener('click', function () { modifier(p, sid, { dernierVu: f.dernier }); });
+			} else { pastille.disabled = true; pastille.tabIndex = -1; pastille.setAttribute('aria-hidden', 'true'); }
+			var av = document.createElement('span');
+			av.className = 'pj-avatar';
+			if (f.dernierAvatar) { var img = document.createElement('img'); img.src = f.dernierAvatar; img.alt = ''; img.loading = 'lazy'; av.appendChild(img); }
+			var texte = document.createElement('div');
+			texte.className = 'pj-texte';
+			var a = document.createElement('a');
+			a.className = 'pj-titre';
+			a.href = f.urlDernier || f.url;
+			a.textContent = f.titre || ('Sujet ' + sid);
+			a.title = f.titre || '';
+			a.addEventListener('click', function (e) {
+				if (p !== moi) {
+					var perso = persos.filter(function (q) { return q.id === p; })[0];
+					if (perso && perso.compte && perso.compte.mdp) {
+						e.preventDefault();
+						etat('Passage à ' + perso.nom + '\u2026');
+						deconnecterCompte().then(function () { return attendre1740(400); }).then(function () {
+							return connecterCompte(perso.compte);
+						}).then(function (ok) {
+							if (ok) { window.location.href = a.href; } else { etat('Connexion refusée pour ' + perso.nom + ' : vérifie son mot de passe dans le widget des comptes.'); }
+						});
+						return;
+					}
+				}
+				if (neuf) { modifier(p, sid, { dernierVu: f.dernier }, true); }
+			});
+			var meta = document.createElement('span');
+			meta.className = 'pj-meta';
+			meta.textContent = [f.dernierPseudo, quandCourt(f.dernierQuand)].filter(Boolean).join(' · ');
+			texte.appendChild(a);
+			texte.appendChild(meta);
+			if (filtre === 'tous' && p !== moi && persos.length > 1) {
+				var pour = document.createElement('span');
+				pour.className = 'pj-pour';
+				pour.textContent = 'pour ' + nomDe(p);
+				texte.appendChild(pour);
+			}
+			var actions = document.createElement('div');
+			actions.className = 'pj-actions';
+			var autre = f.onglet === 'rep' ? 'ton' : 'rep';
+			var dep = document.createElement('button');
+			dep.type = 'button';
+			dep.className = 'pj-action';
+			dep.textContent = autre === 'rep' ? '\u2713' : '\u21A9';
+			dep.title = autre === 'rep' ? 'Marquer comme répondu' : 'Remettre à ton tour';
+			dep.setAttribute('aria-label', dep.title);
+			dep.addEventListener('click', function () {
+				var ch = { onglet: autre };
+				if (autre === 'rep') { ch.dernierVu = f.dernier; }
+				modifier(p, sid, ch);
+			});
+			var x = document.createElement('button');
+			x.type = 'button';
+			x.className = 'pj-action';
+			x.textContent = '\u00D7';
+			x.title = 'Ne plus suivre';
+			x.setAttribute('aria-label', 'Ne plus suivre « ' + (f.titre || '') + ' »');
+			x.addEventListener('click', function () { retirer(p, sid); });
+			actions.appendChild(dep);
+			actions.appendChild(x);
+			li.appendChild(pastille);
+			li.appendChild(av);
+			li.appendChild(texte);
+			li.appendChild(actions);
+			return li;
+		}
+
+		function placer() { if (bouton) { placerPanneau(panneau, bouton); } }
+		function ouvrir() {
+			fermerAutresPanneaux(fermer);
+			rendre();
+			panneau.hidden = false;
+			if (bouton) { bouton.setAttribute('aria-expanded', 'true'); }
+			ajusterListe();
+			placer();
+			verifierTous().catch(signaler);
+		}
+		function fermer() {
+			panneau.hidden = true;
+			if (bouton) { bouton.setAttribute('aria-expanded', 'false'); }
+		}
+		fermeturesPanneaux.push(fermer);
+		if (bouton) {
+			bouton.setAttribute('aria-haspopup', 'dialog');
+			bouton.setAttribute('aria-expanded', 'false');
+			bouton.addEventListener('click', function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				if (panneau.hidden) { ouvrir(); } else { fermer(); }
+			});
+		}
+		$('.pa-fermer', panneau).addEventListener('click', fermer);
+		panneau.addEventListener('click', function (e) { e.stopPropagation(); });
+		document.addEventListener('click', function (e) {
+			// Les clics envoyés à la liste Forumactif (invisible) ne ferment pas la boîte
+			if (e.target && e.target.closest && e.target.closest('#notif_list, #fa_toolbar, #fa_notifications')) { return; }
+			if (!panneau.hidden) { fermer(); }
+		});
+		document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panneau.hidden) { fermer(); if (bouton) { bouton.focus(); } } });
+		window.addEventListener('resize', function () { if (!panneau.hidden) { placer(); } });
+
+		/* ---------- Démarrage ---------- */
+		// Affichage immédiat avec la dernière copie gardée, puis lecture de Firebase
+		var copie = lireJ('copie');
+		if (copie && typeof copie === 'object') { donnees = copie; rendre(); }
+		Promise.all(persos.map(function (p) {
+			return requete('GET', CHEMIN_J + p.id).then(function (d) {
+				donnees[p.id] = {};
+				Object.keys(d || {}).forEach(function (sid) { donnees[p.id][sid] = d[sid]; });
+			}).catch(function (e) { if (window.console) { console.warn('Journal 1740 : liste de ' + p.nom + ' illisible', e); } });
+		})).then(function () {
+			Object.keys(donnees).forEach(function (p) { if (!persos.some(function (q) { return q.id === p; })) { delete donnees[p]; } });
+			rendre();
+			// Sur un sujet suivi : vérification tout de suite, et il est marqué comme lu
+			if (sujetIci && sujetsSuivis()[sujetIci.id]) { return verifier(sujetIci.id, true); }
+		}).then(function () { return verifierTous(); }).catch(signaler).then(function () {
+			ecrireJ('copie', donnees);
+			ecouter();
+		});
+		annoncerIci();
+		// Les vérifications régulières restent en secours (sujet posté sans passer par sa dernière page…)
+		window.setInterval(function () {
+			if (!document.hidden) { verifierTous().then(function () { ecrireJ('copie', donnees); }).catch(signaler); }
+		}, JOURNAL_1740.intervalle * 60000);
 	}
 
 	function initPanneauComptes() {
 		var bouton = $('#barre-1740 [data-outil="personnage"]');
 		if (!bouton) { return; }
 		var u = window._userdata || {};
+		// Les comptes sont gardés dans ce navigateur : déconnecté·e, on peut aussi s'en servir
+		// pour se connecter d'un clic. Le bouton remplace alors « Connexion » dans la barre.
+		var invite = String(u.session_logged_in) !== '1';
+		if (invite && !lireComptes().length) { return; }
+		if (invite) {
+			bouton.classList.remove('seulement-membre');
+			var etiquetteB = $('.etiquette', bouton);
+			if (etiquetteB) { etiquetteB.textContent = 'Se connecter'; }
+			bouton.setAttribute('aria-label', 'Se connecter avec un personnage enregistré');
+			var connexion = $('#barre-1740 a.outil.seulement-invite[href="/login"]');
+			if (connexion) { connexion.hidden = true; }
+		}
 
 		// Le compte actuel, s'il est enregistré, met à jour son avatar et son numéro
 		var comptes = lireComptes();
@@ -528,7 +1225,7 @@
 
 			// Suggestion : le compte actuel, s'il n'est pas encore dans la liste
 			var champPseudo = formulaire.elements.pseudo;
-			if (!champPseudo.value && !comptes.some(function (c) { return memeNom(c.nom, u.username); })) {
+			if (!invite && !champPseudo.value && !comptes.some(function (c) { return memeNom(c.nom, u.username); })) {
 				champPseudo.value = u.username || '';
 			}
 		}
@@ -539,7 +1236,9 @@
 			rendre();
 			var precedent = lireComptes().filter(function (c) { return memeNom(c.nom, u.username); })[0];
 			etat('Passage \u00E0 ' + compte.nom + '\u2026');
-			deconnecterCompte().then(function () {
+			(invite ? Promise.resolve() : deconnecterCompte().then(function () {
+				return attendre1740(400);
+			})).then(function () {
 				return connecterCompte(compte);
 			}).then(function (ok) {
 				if (ok) { window.location.reload(); return null; }
@@ -554,7 +1253,7 @@
 					occupe = false;
 					rendre();
 				}) : (function () {
-					etat('Connexion refus\u00E9e pour ' + compte.nom + '. La session est ferm\u00E9e : reconnecte-toi.');
+					etat('Connexion refus\u00E9e pour ' + compte.nom + (invite ? ' : v\u00E9rifie son mot de passe.' : '. La session est ferm\u00E9e : reconnecte-toi.'));
 					occupe = false;
 					rendre();
 				})();
@@ -609,7 +1308,11 @@
 		});
 		$('.pa-fermer', panneau).addEventListener('click', fermer);
 		panneau.addEventListener('click', function (e) { e.stopPropagation(); });
-		document.addEventListener('click', function () { if (!panneau.hidden) { fermer(); } });
+		document.addEventListener('click', function (e) {
+			// Les clics envoyés à la liste Forumactif (invisible) ne ferment pas la boîte
+			if (e.target && e.target.closest && e.target.closest('#notif_list, #fa_toolbar, #fa_notifications')) { return; }
+			if (!panneau.hidden) { fermer(); }
+		});
 		document.addEventListener('keydown', function (e) {
 			if (e.key === 'Escape' && !panneau.hidden) { fermer(); bouton.focus(); }
 		});
@@ -917,6 +1620,46 @@
 		placerEtat(li);
 	}
 
+	// Greffe : rosette + infos dans l'en-tête de la fiche ; statistiques sous l'auteur·e ; date courte
+	function dateGreffe1740(texte) {
+		var t = lireDate(texte);
+		if (!t) { return String(texte || '').replace(/\s*(?:à|-|,)?\s*\d{1,2}[:h]\s?\d{2}.*$/i, '').trim(); }
+		var d = new Date(t), auj = new Date();
+		var jour = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+		var ecart = Math.round((jour(auj) - jour(d)) / 86400000);
+		if (ecart === 0) { return 'Aujourd’hui'; }
+		if (ecart === 1) { return 'Hier'; }
+		var deux = function (n) { return (n < 10 ? '0' : '') + n; };
+		return deux(d.getDate()) + '/' + deux(d.getMonth() + 1) + '/' + d.getFullYear();
+	}
+	function arrangerGreffe(li) {
+		if ($('.greffe-tete-1740', li)) { return; }
+		var etat = $(':scope > .etat-1740', li);
+		var infos = $('.forum-infos', li);
+		var tete = document.createElement('div');
+		tete.className = 'greffe-tete-1740';
+		if (etat) { tete.appendChild(etat); }
+		if (infos) { tete.appendChild(infos); }
+		li.insertBefore(tete, li.firstChild);
+		var dernier = $('.forum-dernier', li);
+		if (!dernier) { return; }
+		// Une seule ligne de statistiques, dans la bande du bas
+		var stats = $$('.forum-stats', li);
+		var garde = $('.forum-stats', dernier) || stats[0];
+		stats.forEach(function (s) { if (s !== garde) { s.remove(); } });
+		var ligne = $('.dernier-ligne', dernier);
+		var zone = $('.dernier-infos', dernier);
+		if (!zone && ligne) {
+			zone = document.createElement('div');
+			zone.className = 'dernier-infos';
+			while (ligne.firstChild) { zone.appendChild(ligne.firstChild); }
+			ligne.appendChild(zone);
+		}
+		if (garde && zone) { zone.appendChild(garde); }
+		var date = $('.dernier-date', dernier);
+		if (date) { date.textContent = dateGreffe1740(date.textContent); }
+	}
+
 	// Accord des statistiques : « 1 sujet », « 0 sujet », « 2 sujets »
 	function accorderStats(li) {
 		$$('.forum-stats .nb', li).forEach(function (nb) {
@@ -931,8 +1674,8 @@
 		var ch = li.closest('.chapitre-1740');
 		var g = ch ? ch.getAttribute('data-gabarit') : '';
 		var premier = ch && $('.forum-1740', ch) === li;
-		// Greffe : l'icône reste à gauche et les statistiques restent dans la colonne de droite
-		if (g === 'greffe') { return; }
+		// Greffe : fiche en deux parties (en-tête, puis bande du dernier écrit avec les statistiques)
+		if (g === 'greffe') { arrangerGreffe(li); return; }
 		if (!((g === 'fondements' && premier) || g === 'feu')) { return; }
 		var etat = $(':scope > .etat-1740', li);
 		var ligne = $('.dernier-ligne', li);
@@ -2931,7 +3674,7 @@
 		var noms = e.personnages || '';
 		var pluriel = /\s(et|&)\s|,/.test(noms);
 		var g = cleSaison1740(e.genre);
-		var k = /^(femme|f|elle)/.test(g) ? 1 : /^(homme|h|il)/.test(g) ? 0 : 2;
+		var k = /^(femme|f|elle)/.test(g) ? 1 : /^(homme|h|il|m)/.test(g) ? 0 : 2;
 		var quoi = t ? (pluriel ? t.p : t.f)[k] : String(e.type || '').toLowerCase();
 		var c = t ? t.c : 'var(--accent-clair)';
 		return '<div class="vp-carte-1740"><span class="vp-los-1740" style="color:' + c + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(-45deg)">' + (t ? t.ic : '') + '</svg></span>'
@@ -3127,6 +3870,34 @@
 	/* ---------- Carnet dans la barre d'outils : lien vers son carnet, pastille des nouveaux messages ----------
 	   Le numéro du carnet vient du Veilleur (colonne Carnet), gardé dans le navigateur.
 	   Le nombre de réponses est lu dans la liste du forum des carnets ; « vu » = nombre au dernier passage. */
+	/* ---------- Champ Âge : un nombre en chiffres seulement ----------
+	   Sur les formulaires du forum (modifier son profil, inscription), le champ
+	   dont l'étiquette commence par « Âge » n'accepte que des chiffres (3 au plus).
+	   Une ancienne valeur comme « 32 ans » devient « 32 ». */
+	function initChampAge1740() {
+		$$('form dl').forEach(function (dl) {
+			var dt = $('dt', dl);
+			if (!dt) { return; }
+			var etiquette = ($('label', dt) || dt).textContent.replace(/[*\s]+/g, ' ').trim();
+			if (!/^[âa]ge\b/i.test(etiquette)) { return; }
+			$$('dd input[type="text"], dd input:not([type])', dl).forEach(function (inp) {
+				if (inp.dataset.age1740) { return; }
+				inp.dataset.age1740 = '1';
+				var m = /\d+/.exec(inp.value);
+				inp.value = m ? m[0].slice(0, 3) : '';
+				inp.setAttribute('inputmode', 'numeric');
+				inp.setAttribute('pattern', '[0-9]{1,3}');
+				inp.setAttribute('maxlength', '3');
+				inp.setAttribute('title', 'Un nombre en chiffres, par exemple 32');
+				if (!inp.getAttribute('placeholder')) { inp.setAttribute('placeholder', '32'); }
+				inp.addEventListener('input', function () {
+					var v = inp.value.replace(/\D/g, '').slice(0, 3);
+					if (v !== inp.value) { inp.value = v; }
+				});
+			});
+		});
+	}
+
 	function initCarnetBarre1740() {
 		var u = window._userdata || {};
 		var uid = String(u.session_logged_in) === '1' ? String(u.user_id || '') : '';
@@ -3599,6 +4370,21 @@
 	   Source actuelle : les <div class="ame"> écrits dans le message, une ligne « Champ : valeur » par champ.
 	   Plus tard : la même fonction recevra les lignes d'une feuille Google (mêmes noms de champs). */
 	var BOUGIE_1740 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21h6"></path><path d="M10 21V11h4v10"></path><path d="M12 11V9"></path><path d="M12 7c-1-1-1-2 0-3s1-2 0-3"></path></svg>';
+	// Groupe d'une âme : le champ Groupe posé par le Veilleur, sinon l'entité du pacte, sinon Mains nues
+	function groupeAme1740(a) {
+		var n = normaliserNom1740(texteDe(a.groupe));
+		var p = normaliserNom1740(texteDe(a.pacte));
+		var g = null;
+		GROUPES_1740.forEach(function (x) {
+			if (g) { return; }
+			if (n && normaliserNom1740(x.nom) === n) { g = x; }
+		});
+		if (!g && !n) {
+			GROUPES_1740.forEach(function (x) { if (!g && x.entite && normaliserNom1740(x.entite) === p) { g = x; } });
+			if (!g && sansPacte(texteDe(a.pacte))) { g = GROUPES_1740.filter(function (x) { return !x.entite; })[0] || null; }
+		}
+		return g;
+	}
 	function cleChamp(t) {
 		return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
 	}
@@ -3628,10 +4414,21 @@
 	function bucketUnion(t) {
 		if (/veu[fv]/i.test(t)) { return 'Veuf·ve'; }
 		if (/mari|[ée]poux|[ée]pouse|fianc/i.test(t)) { return /fianc/i.test(t) ? 'Fiancé·e' : 'Marié·e'; }
+		if (/s[ée]par|divor/i.test(t)) { return 'Séparé·e'; }
+		if (/couple/i.test(t)) { return 'En couple'; }
 		if (/c[ée]libat/i.test(t) || !t) { return 'Célibataire'; }
 		return 'Autre';
 	}
 	function sansPacte(t) { return !t || /^(aucun|aucune|non|-|\u2014|sans)\b/i.test(t); }
+	// Tranches d'âge du filtre, dans l'ordre
+	var TRANCHES_AGE_1740 = [[0, 'Moins de 18 ans'], [18, '18 à 29 ans'], [30, '30 à 44 ans'], [45, '45 à 59 ans'], [60, '60 ans et plus']];
+	function trancheAge1740(t) {
+		var m = /\d+/.exec(t || '');
+		if (!m) { return ''; }
+		var n = parseInt(m[0], 10), r = '';
+		TRANCHES_AGE_1740.forEach(function (x) { if (n >= x[0]) { r = x[1]; } });
+		return r;
+	}
 	function construireRegistre(reg, ames) {
 		var donnees = ames.map(function (a) {
 			var union = texteDe(a.union);
@@ -3641,6 +4438,7 @@
 				union: bucketUnion(union),
 				pacte: sansPacte(texteDe(a.pacte)) ? 'Sans pacte' : 'Avec pacte',
 				demeure: texteDe(a.demeure),
+				age: trancheAge1740(texteDe(a.age)),
 				morte: !!texteDe(a.deces)
 			};
 		});
@@ -3655,12 +4453,14 @@
 		barre.className = 'filtres-1740';
 		barre.setAttribute('onsubmit', 'return false');
 		barre.innerHTML =
-			'<div class="filtre-1740"><label for="' + id + 'g">Genre</label><select id="' + id + 'g" data-cle="genre">' + options('genre', 'Tous') + '</select></div>' +
-			'<div class="filtre-1740"><label for="' + id + 'u">Union</label><select id="' + id + 'u" data-cle="union">' + options('union', 'Toutes') + '</select></div>' +
-			'<div class="filtre-1740"><label for="' + id + 'p">Pacte</label><select id="' + id + 'p" data-cle="pacte"><option value="">Tous</option><option>Avec pacte</option><option>Sans pacte</option></select></div>' +
-			'<div class="filtre-1740"><label for="' + id + 'd">Demeure</label><select id="' + id + 'd" data-cle="demeure">' + options('demeure', 'Toutes') + '</select></div>' +
 			'<div class="filtre-1740"><label for="' + id + 'v">Âmes</label><select id="' + id + 'v" data-cle="vie"><option value="vivantes">Vivantes</option><option value="defuntes">Défuntes</option><option value="">Toutes</option></select></div>' +
 			'<div class="filtre-1740"><label for="' + id + 'o">Faceclaim</label><select id="' + id + 'o" data-ordre="1"><option value="az">A à Z</option><option value="za">Z à A</option></select></div>' +
+			'<div class="filtre-1740"><label for="' + id + 'a">Âge</label><select id="' + id + 'a" data-cle="age"><option value="">Tous</option>' +
+				TRANCHES_AGE_1740.filter(function (x) { return donnees.some(function (d) { return d.age === x[1]; }); }).map(function (x) { return '<option>' + x[1] + '</option>'; }).join('') + '</select></div>' +
+			'<div class="filtre-1740"><label for="' + id + 'g">Genre</label><select id="' + id + 'g" data-cle="genre">' + options('genre', 'Tous') + '</select></div>' +
+			'<div class="filtre-1740"><label for="' + id + 'd">Demeure</label><select id="' + id + 'd" data-cle="demeure">' + options('demeure', 'Toutes') + '</select></div>' +
+			'<div class="filtre-1740"><label for="' + id + 'u">Union</label><select id="' + id + 'u" data-cle="union">' + options('union', 'Toutes') + '</select></div>' +
+			'<div class="filtre-1740"><label for="' + id + 'p">Pacte</label><select id="' + id + 'p" data-cle="pacte"><option value="">Tous</option><option>Avec pacte</option><option>Sans pacte</option></select></div>' +
 			'<span class="compte-1740" aria-live="polite"></span>';
 		var grille = document.createElement('div');
 		grille.className = 'ames-1740';
@@ -3668,23 +4468,29 @@
 			var a = d.a;
 			var f = document.createElement('article');
 			f.className = 'fiche-ame-1740' + (d.morte ? ' defunte' : '');
+			var gr = groupeAme1740(a);
+			if (gr) { f.style.setProperty('--ame', gr.couleur); }
 			var portrait = texteDe(a.portrait);
-			f.innerHTML = '<span class="medaillon-1740"><span>' + (portrait ? '<img src="' + echapper(portrait) + '" alt="" loading="lazy" />' : '') + '</span></span><div class="infos-1740"></div>';
+			// Colonne de gauche : portrait, faceclaim, puis la personne qui joue
+			f.innerHTML = '<div class="cote-1740"><span class="medaillon-1740"><span>' + (portrait ? '<img src="' + echapper(portrait) + '" alt="" loading="lazy" />' : '') + '</span></span></div><div class="infos-1740"></div>';
+			var cote = $('.cote-1740', f);
+			if (texteDe(a.faceclaim)) { var fc = document.createElement('div'); fc.className = 'fc-1740'; fc.appendChild(valeurNoeud(a.faceclaim)); cote.appendChild(fc); }
+			if (texteDe(a.jouepar)) { var jp = document.createElement('div'); jp.className = 'joueur-1740'; jp.appendChild(valeurNoeud(a.jouepar)); cote.appendChild(jp); }
 			var infos = $('.infos-1740', f);
 			var nom = document.createElement('div'); nom.className = 'nom-1740'; nom.appendChild(valeurNoeud(a.nom)); infos.appendChild(nom);
-			if (texteDe(a.faceclaim)) { var fc = document.createElement('div'); fc.className = 'fc-1740'; fc.appendChild(valeurNoeud(a.faceclaim)); infos.appendChild(fc); }
+			// Le pacte sous le nom
+			var p = document.createElement('span');
+			if (d.pacte === 'Sans pacte') { p.className = 'pacte-1740 sans'; p.textContent = 'Sans pacte'; }
+			else { p.className = 'pacte-1740'; p.appendChild(document.createTextNode('Pacte · ')); p.appendChild(valeurNoeud(a.pacte)); }
+			infos.appendChild(p);
 			var ch = document.createElement('div'); ch.className = 'ch-1740';
-			[['naissance', 'Naissance'], ['occupation', 'Occupation'], ['demeure', 'Demeure'], ['union', 'Union'], ['enfants', 'Enfants']].forEach(function (c) {
+			[['age', 'Âge'], ['naissance', 'Naissance'], ['occupation', 'Occupation'], ['demeure', 'Demeure'], ['union', 'Union'], ['enfants', 'Enfants']].forEach(function (c) {
 				if (!texteDe(a[c[0]])) { return; }
 				var l = document.createElement('span'); l.className = 'l-1740'; l.textContent = c[1];
 				var v = document.createElement('span'); v.appendChild(valeurNoeud(a[c[0]]));
 				ch.appendChild(l); ch.appendChild(v);
 			});
 			infos.appendChild(ch);
-			var p = document.createElement('span');
-			if (d.pacte === 'Sans pacte') { p.className = 'pacte-1740 sans'; p.textContent = 'Sans pacte'; }
-			else { p.className = 'pacte-1740'; p.appendChild(document.createTextNode('Pacte · ')); p.appendChild(valeurNoeud(a.pacte)); }
-			infos.appendChild(p);
 			if (d.morte) { var mo = document.createElement('div'); mo.className = 'mort-1740'; mo.appendChild(document.createTextNode('Décès : ')); mo.appendChild(valeurNoeud(a.deces)); infos.appendChild(mo); }
 			d.el = f;
 			grille.appendChild(f);
@@ -3710,6 +4516,7 @@
 			donnees.forEach(function (d) {
 				var ok = (!crit.genre || d.genre === crit.genre) && (!crit.union || d.union === crit.union) &&
 					(!crit.pacte || d.pacte === crit.pacte) && (!crit.demeure || d.demeure === crit.demeure) &&
+					(!crit.age || d.age === crit.age) &&
 					(!crit.vie || (crit.vie === 'defuntes' ? d.morte : !d.morte));
 				d.el.hidden = !ok;
 				if (ok) { n++; }
@@ -5833,6 +6640,7 @@
 		initComptoir1740();
 		initAlmanach1740();
 		initCarnetBarre1740();
+		initChampAge1740();
 		initVoirProfil();
 		initProfilFenetre();
 		initProgression();

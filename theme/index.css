@@ -746,3 +746,49 @@ html body#modernbb .forum-tete-1740 .jauge-lieu-1740.grande { margin: 10px auto 
 
 /* Icônes nouveau / lu / scellé des forums : plus grandes */
 html body#modernbb .chapitre-1740 .forum-1740 > .etat-1740 { width: 30px; height: 30px; }
+html body#modernbb .chapitre-1740 .dernier-ligne > .etat-1740 { width: 30px; height: 30px; }
+
+/* Greffe : quatre fiches séparées, deux par rangée, hachurées et à filet simple ;
+   le dernier écrit et les statistiques en bande au pied de chaque fiche */
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .chapitre-forums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp); padding: var(--esp); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740 {
+	position: relative;
+	display: flex !important;
+	flex-direction: column;
+	align-items: stretch !important;
+	gap: 0;
+	padding: 0 !important;
+	border: 1px solid var(--ligne) !important;
+	background: #1E1B15 var(--img-grain);
+	transition: background-color 0.4s;
+}
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740:hover { background-color: #25211A; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .greffe-tete-1740 { flex: 1 1 auto; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: var(--esp); align-items: start; padding: var(--esp); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .greffe-tete-1740 > .etat-1740 { width: 30px; height: 30px; margin-top: 0; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-infos { gap: var(--esp-ligne); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-desc { font-size: 15px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-dernier .forum-stats { display: block; padding: 0; text-align: left !important; font-size: 14px; font-family: 'Alegreya SC', serif; letter-spacing: 0.06em; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-dernier {
+	min-height: 96px;
+	box-sizing: border-box;
+	display: flex !important;
+	flex-direction: column;
+	justify-content: center;
+	border-left: none !important;
+	border-top: 1px solid var(--ligne);
+	padding: var(--esp) !important;
+	background: linear-gradient(rgba(10, 9, 7, 0.55), rgba(10, 9, 7, 0.55)), var(--img-grain);
+}
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-ligne { display: flex; align-items: center; gap: var(--esp); }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-avatar { width: 36px; height: 58px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-sujet { font-size: 17px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-par { white-space: nowrap; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-par > span { display: inline; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-par > .dernier-date { display: inline !important; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-date::before { content: " · "; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-fleche { align-self: center; font-size: 20px; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-vide { display: block; }
+@media (max-width: 760px) { html body#modernbb .chapitre-1740[data-gabarit="greffe"] .chapitre-forums { grid-template-columns: minmax(0, 1fr); } }
+
+/* Accueil : le bloc « Images partagées récemment » de Forumactif est masqué */
+html body#modernbb .forabg:has(> #imageList) { display: none !important; }
