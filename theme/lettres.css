@@ -9,7 +9,7 @@
 html body#modernbb .sujet-cadre-1740.lettres-tete-1740 {
 	margin: 0 0 18px;
 	padding: var(--esp) !important;
-	background: rgba(22, 20, 15, 0.96) !important;
+	background: rgba(var(--r-22-20-15, 22, 20, 15), 0.96) !important;
 	background-clip: padding-box !important;
 }
 .coffret-1740 {
@@ -114,7 +114,7 @@ body#modernbb input.lien-action-1740 {
 	transition: color 0.3s;
 }
 body#modernbb input.lien-action-1740:hover { color: var(--texte-clair) !important; }
-body#modernbb input.lien-action-1740.danger { color: #B06A55 !important; }
+body#modernbb input.lien-action-1740.danger { color: var(--h-B06A55, #B06A55) !important; }
 body#modernbb input.lien-action-1740.danger:hover { color: var(--texte-clair) !important; }
 
 body#modernbb .lettres-groupe-1740 .lettres-groupe-tete-1740 { grid-template-columns: 28px minmax(0, 1fr) auto; }
@@ -142,7 +142,7 @@ body#modernbb .lettre-1740:hover { background-color: rgba(var(--accent-rgb), 0.0
 .lettre-ico-1740 svg { stroke: var(--ligne-douce); }
 .est-non-lue .lettre-ico-1740 .l-fermee { display: block; stroke: var(--accent-vif); }
 .est-non-lue .lettre-ico-1740 .l-fermee rect { fill: rgba(var(--accent-vif-rgb), 0.15); }
-.lettre-ico-1740 .cire { fill: #8E4A3A; stroke: #B06A55; stroke-width: 0.8; }
+.lettre-ico-1740 .cire { fill: var(--h-8E4A3A, #8E4A3A); stroke: var(--h-B06A55, #B06A55); stroke-width: 0.8; }
 .est-lue .lettre-ico-1740 .l-ouverte,
 .est-repondue .lettre-ico-1740 .l-repondue { display: block; }
 .lettre-ico-1740 .fleche { stroke: var(--accent-clair); }
@@ -154,7 +154,7 @@ body#modernbb a.lettre-sujet-1740 {
 	font-size: 19px !important;
 	font-weight: 400 !important;
 	letter-spacing: 0.03em;
-	color: #CFC8B8 !important;
+	color: var(--h-CFC8B8, #CFC8B8) !important;
 	background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 1px no-repeat;
 	transition: background-size 0.6s ease;
 }
@@ -186,7 +186,7 @@ body#modernbb .post.lettre-lue-1740 {
 	padding: var(--esp) !important;
 	border-radius: 0 !important;
 	box-shadow: none !important;
-	background-color: rgba(22, 20, 15, 0.96) !important;
+	background-color: rgba(var(--r-22-20-15, 22, 20, 15), 0.96) !important;
 	background-image: none !important;
 	color: var(--texte);
 }
@@ -260,7 +260,7 @@ body#modernbb .historique-1740 .post {
 	padding: 10px 14px !important;
 	border: 1px solid var(--ligne) !important;
 	border-radius: 0 !important;
-	background: rgba(14, 13, 10, 0.4) !important;
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.4) !important;
 	box-shadow: none !important;
 	opacity: 1 !important;
 }
@@ -271,7 +271,7 @@ body#modernbb .historique-1740 .postbody { float: none !important; width: auto !
 body#modernbb .historique-1740 h3,
 body#modernbb .historique-1740 .h3 { margin: 0 0 2px; padding: 0; border: none; font-family: 'Alegreya SC', serif; font-size: 16px; font-weight: 400; color: var(--texte-clair); }
 body#modernbb .historique-1740 .author { margin: 0 0 6px; font-size: 15px; font-style: italic; color: var(--texte-doux); }
-body#modernbb .historique-1740 .content { font-size: 15px !important; line-height: 1.5 !important; color: #CFC8B8 !important; }
+body#modernbb .historique-1740 .content { font-size: 15px !important; line-height: 1.5 !important; color: var(--h-CFC8B8, #CFC8B8) !important; }
 body#modernbb .historique-1740 > br,
 body#modernbb .historique-1740 > .h3 { display: none; }
 
@@ -335,4 +335,4 @@ html body#modernbb .revue-zone-1740 .post:not(.revue-msg-1740) .postbody { float
 html body#modernbb .revue-zone-1740 .post:not(.revue-msg-1740) :is(h3, .h3, .topic-title) { margin: 0 0 2px !important; padding: 0 !important; border: none !important; font-family: 'Alegreya SC', serif !important; font-size: 16px !important; font-weight: 400 !important; color: var(--texte-clair) !important; }
 html body#modernbb .revue-zone-1740 .post:not(.revue-msg-1740) .author { margin: 0 0 6px !important; font-size: 15px !important; font-style: italic; color: var(--texte-doux) !important; }
 html body#modernbb .revue-zone-1740 .post:not(.revue-msg-1740) .author img { display: none; }
-html body#modernbb .revue-zone-1740 .post:not(.revue-msg-1740) .content { font-family: 'Alegreya', Georgia, serif !important; font-size: 15px !important; line-height: 1.5 !important; color: #CFC8B8 !important; }
+html body#modernbb .revue-zone-1740 .post:not(.revue-msg-1740) .content { font-family: 'Alegreya', Georgia, serif !important; font-size: 15px !important; line-height: 1.5 !important; color: var(--h-CFC8B8, #CFC8B8) !important; }

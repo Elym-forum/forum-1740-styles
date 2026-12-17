@@ -5,7 +5,7 @@
 html body#modernbb .sujet-cadre-1740.recensement-tete-1740 {
 	margin: 0 0 18px;
 	padding: var(--esp) !important;
-	background: rgba(22, 20, 15, 0.96) !important;
+	background: rgba(var(--r-22-20-15, 22, 20, 15), 0.96) !important;
 	background-clip: padding-box !important;
 }
 body#modernbb .recensement-tete-1740 h1.page-title { color: var(--texte-clair) !important; }
@@ -143,7 +143,7 @@ body#modernbb .ame-1740:focus-within .ame-cadre-1740 img { filter: brightness(0.
 	gap: 6px;
 	padding: 0 18px;
 	text-align: center;
-	background: radial-gradient(ellipse at center, rgba(14, 13, 10, 0.78), rgba(14, 13, 10, 0.45) 80%);
+	background: radial-gradient(ellipse at center, rgba(var(--r-14-13-10, 14, 13, 10), 0.78), rgba(var(--r-14-13-10, 14, 13, 10), 0.45) 80%);
 	opacity: 0;
 	transition: opacity 0.5s;
 }

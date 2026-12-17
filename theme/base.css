@@ -207,7 +207,7 @@ body#modernbb #legende-1740 a * {
 .cadre-orne {
 	border: 30px solid transparent;
 	border-image: var(--img-cadre) 30 round;
-	background: rgba(22, 20, 15, 0.96);
+	background: rgba(var(--r-22-20-15, 22, 20, 15), 0.96);
 	background-clip: padding-box;
 	box-sizing: border-box;
 }
@@ -251,8 +251,8 @@ body#modernbb #legende-1740 a * {
 .rosette-nouveau .petales { fill: none; stroke: var(--accent-vif); stroke-width: 0.9; }
 .rosette-nouveau circle.coeur { fill: var(--accent-vif); }
 .rosette-lu circle { fill: none; stroke: var(--ligne-douce); }
-.rosette-scelle circle.cire { fill: #6E3A2E; stroke: #8E4A3A; }
-.rosette-scelle circle.empreinte { fill: none; stroke: #B06A55; stroke-width: 0.9; }
+.rosette-scelle circle.cire { fill: var(--h-6E3A2E, #6E3A2E); stroke: var(--h-8E4A3A, #8E4A3A); }
+.rosette-scelle circle.empreinte { fill: none; stroke: var(--h-B06A55, #B06A55); stroke-width: 0.9; }
 
 /* ---------- Petits avatars : proportions d'origine (5:8), cadre décollé ---------- */
 .avatar-rond-1740 {
@@ -310,7 +310,7 @@ img.avatar-rond-1740 { width: 25px; height: auto; margin: 3px; padding: 0; borde
 	4% { transform: rotate(5deg); }
 	5%, 100% { transform: rotate(0); }
 }
-@keyframes sceau-1740 { 0%, 100% { box-shadow: 0 0 0 0 rgba(168, 91, 71, 0.65); } 60% { box-shadow: 0 0 0 5px rgba(168, 91, 71, 0); } }
+@keyframes sceau-1740 { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--r-168-91-71, 168, 91, 71), 0.65); } 60% { box-shadow: 0 0 0 5px rgba(var(--r-168-91-71, 168, 91, 71), 0); } }
 @keyframes oeil-1740 { 0%, 58% { opacity: 0; } 63%, 82% { opacity: 1; } 87%, 100% { opacity: 0; } }
 @keyframes oeil-f-1740 { 0%, 58% { opacity: 1; } 63%, 82% { opacity: 0; } 87%, 100% { opacity: 1; } }
 @keyframes onde-1740 { 0%, 100% { height: 3px; } 50% { height: 11px; } }
@@ -425,7 +425,7 @@ body#modernbb .adform-adbox {
 	border: 1px solid var(--ligne);
 	outline: 1px solid var(--ligne);
 	outline-offset: 3px;
-	background: rgba(22, 20, 15, 0.96);
+	background: rgba(var(--r-22-20-15, 22, 20, 15), 0.96);
 	font-family: 'Alegreya', Georgia, serif;
 	line-height: 1.4;
 	text-align: left;
@@ -436,7 +436,7 @@ body#modernbb .adform-adbox {
 .progression-1740 .p-titre { font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.14em; color: var(--accent-clair); }
 .progression-1740 .p-titre::before { content: "— "; }
 .progression-1740 .p-total { font-family: 'Grenze Gotisch', serif; font-size: 28px; line-height: 1; color: var(--texte-clair); }
-.progression-1740 .p-barre { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--ligne); background: rgba(14, 13, 10, 0.6); }
+.progression-1740 .p-barre { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--ligne); background: rgba(var(--r-14-13-10, 14, 13, 10), 0.6); }
 .progression-1740 .p-seg {
 	position: relative;
 	flex: 0 0 calc(var(--part) * 1% - 3px);
@@ -454,7 +454,7 @@ body#modernbb .adform-adbox {
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: rgba(14, 13, 10, 0.92);
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.92);
 	transform-origin: right center;
 	animation: p-remplit-1740 1.4s ease-out both;
 }

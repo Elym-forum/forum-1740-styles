@@ -141,6 +141,9 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.action === 'almanach') {
     return reponse(infoAlmanach());
   }
+  if (e && e.parameter && e.parameter.action === 'rumeurs') {
+    return reponse(listeRumeurs());
+  }
   if (e && e.parameter && e.parameter.action === 'lanternes') {
     return reponse({ ok: true, sujets: lanternes() });
   }
@@ -962,6 +965,7 @@ function passage() {
   }
   try {
     try { verifierAlmanach(); } catch (err) { Logger.log('Almanach : ' + err); }
+    try { souffler(); } catch (err) { Logger.log('Rumeurs : ' + err); }
     var reglages = lireReglages();
     var pseudo = PropertiesService.getScriptProperties().getProperty('VEILLEUR_PSEUDO');
     var journal = onglet('Rencontres');
@@ -2888,4 +2892,136 @@ function testerGroupes() {
     Logger.log('Extrait : ' + liste.slice(Math.max(0, i - 200), i + 800));
   }
   Logger.log('Résultat : ' + JSON.stringify(membresDesGroupes(R.GROUPES_REGISTRE, jar)));
+}
+
+// =====================================================================
+//  LE VEILLEUR — Étape 9 : les rumeurs
+//  Onglet Rumeurs : Date · Texte · Source · Visible dès · Jusqu'au · Active · Clé
+//  - Rumeurs écrites à la main : Texte (et Active vide ou « oui ») suffit ; Visible dès et
+//    Jusqu'au sont facultatifs (vides : tout de suite, et sans fin).
+//  - Rumeurs soufflées par le Veilleur à chaque passage, à partir des rencontres conclues,
+//    des signes postés et de la Chronique. Le texte vient de l'onglet Textes (types
+//    « Rumeur rencontre », « Rumeur signe », « Rumeur décès », « Rumeur naissance »,
+//    « Rumeur mariage », « Rumeur divorce », « Rumeur séparation », « Rumeur départ »,
+//    « Rumeur arrivée ») avec {creature} et {lieu}. Jamais de nom de personnage.
+//    Sans texte pour un événement, pas de rumeur.
+//  Elles circulent RUMEUR_DELAI_HEURES après l'événement, pendant RUMEUR_JOURS jours.
+// =====================================================================
+var COLONNES_RUMEURS = ['Date', 'Texte', 'Source', 'Visible dès', 'Jusqu\'au', 'Active', 'Clé'];
+
+function preparerRumeurs() {
+  colonnes(onglet('Rumeurs', true), COLONNES_RUMEURS, true);
+  ajouterReglage('RUMEUR_DELAI_HEURES', 6, 'Heures entre un événement et la rumeur qu\'il fait naître');
+  ajouterReglage('RUMEUR_JOURS', 14, 'Jours pendant lesquels une rumeur soufflée par le Veilleur circule');
+  ajouterReglage('RUMEURS_MAX', 8, 'Rumeurs montrées à l\'accueil au plus (les plus récentes)');
+  ajouterReglage('RUMEURS_DEPUIS', jourIso(new Date()), 'Le Veilleur ne fait pas de rumeurs des événements plus anciens que cette date');
+  Logger.log('Rumeurs prêtes. Écris les modèles dans l\'onglet Textes (types « Rumeur … »), puis lance souffler pour un essai.');
+}
+
+// {creature} et {lieu} dans une phrase : « Le lac » devient « le lac », et « de le lac » devient « du lac »
+function remplirRumeur(t, v) {
+  var enPhrase = function (n) { return String(n || '').replace(/^(?:(?:Le|La|Les)(?=\s)|L['’])/, function (a) { return a.toLowerCase(); }); };
+  return String(t).replace(/\{(creature|lieu)\}/g, function (x, k) { return enPhrase(v[k]); })
+    .replace(/(^|[\s(«])([Dd])e le /g, '$1$2u ').replace(/(^|[\s(«])([Dd])e les /g, '$1$2es ')
+    .replace(/(^|[\s(«])à le /g, '$1au ').replace(/(^|[\s(«])à les /g, '$1aux ')
+    .replace(/(^|[\s(«])À le /g, '$1Au ').replace(/(^|[\s(«])À les /g, '$1Aux ');
+}
+
+// Cherche les événements récents sans rumeur et en ajoute une pour chacun
+function souffler() {
+  var R = lireReglages();
+  var feuille = onglet('Rumeurs', true);
+  var col = colonnes(feuille, COLONNES_RUMEURS, true);
+  var valeurs = feuille.getDataRange().getValues();
+  var connues = {};
+  for (var i = 1; i < valeurs.length; i++) { var k = texte(valeurs[i][col['Clé']]); if (k) { connues[k] = true; } }
+  var depuis = dateDe(R.RUMEURS_DEPUIS) || new Date();
+  var jours = nombre(R.RUMEUR_JOURS, 14);
+  var limite = new Date(Date.now() - jours * 86400000);
+  if (limite > depuis) { depuis = limite; }
+  var evenements = [];
+
+  // Rencontres conclues et signes postés
+  try {
+    var vr = onglet('Rencontres').getDataRange().getValues();
+    var c = {};
+    ['Date', 'ID sujet', 'ID sous-forum', 'Lieu', 'Créature', 'Type', 'Issue', 'Réaction'].forEach(function (n) { c[n] = indexTete(vr[0], n); });
+    vr.slice(1).forEach(function (l) {
+      var d = dateDe(l[c['Date']]);
+      if (!d || d < depuis) { return; }
+      var type = simplifier(l[c['Type']]);
+      var issue = simplifier(l[c['Issue']]);
+      if (/test|simulation/.test(issue)) { return; }
+      var base = { creature: texte(l[c['Créature']]), lieu: { id: parseInt(l[c['ID sous-forum']], 10) || 0, nom: texte(l[c['Lieu']]) } };
+      var cle = parseInt(l[c['ID sujet']], 10) + '-' + d.getTime();
+      if (type === 'rencontre' && c['Réaction'] !== -1 && simplifier(l[c['Réaction']]) === 'conclue') {
+        evenements.push({ cle: 'rencontre-' + cle, type: 'Rumeur rencontre', source: 'Rencontre', creature: base.creature, lieu: base.lieu });
+      } else if (/^(apparition|presage)/.test(type) && /^poste/.test(issue)) {
+        evenements.push({ cle: 'signe-' + cle, type: 'Rumeur signe', source: 'Signe', creature: base.creature, lieu: base.lieu });
+      }
+    });
+  } catch (err) { Logger.log('Rumeurs, rencontres : ' + err); }
+
+  // Chronique
+  try {
+    var vc = onglet('Chronique').getDataRange().getValues();
+    var cc = {};
+    ['Date', 'Type', 'Personnages'].forEach(function (n) { cc[n] = indexTete(vc[0], n); });
+    vc.slice(1).forEach(function (l) {
+      var d = dateDe(l[cc['Date']]);
+      var t = texte(l[cc['Type']]);
+      if (!d || d < depuis || !t || !texte(l[cc['Personnages']])) { return; }
+      evenements.push({ cle: 'chronique-' + jourIso(d) + '-' + simplifier(t) + '-' + simplifier(l[cc['Personnages']]).replace(/\s+/g, ''),
+        type: 'Rumeur ' + t.toLowerCase(), source: 'Chronique', creature: '', lieu: null });
+    });
+  } catch (err) { Logger.log('Rumeurs, chronique : ' + err); }
+
+  var delai = nombre(R.RUMEUR_DELAI_HEURES, 6) * 3600000;
+  var ajout = 0;
+  evenements.forEach(function (ev) {
+    if (connues[ev.cle]) { return; }
+    var textes = lireTextes(ev.type, ev.creature, ev.lieu);
+    if (!textes.length) { return; }   // pas de modèle : pas de rumeur (elle pourra naître si un modèle est ajouté)
+    var des = new Date(Date.now() + delai);
+    var fin = new Date(des.getTime() + jours * 86400000);
+    var ligne = [];
+    ligne[col['Date']] = new Date();
+    ligne[col['Texte']] = remplirRumeur(auHasard(textes), { creature: ev.creature, lieu: ev.lieu ? ev.lieu.nom : '' });
+    ligne[col['Source']] = ev.source;
+    ligne[col['Visible dès']] = des;
+    ligne[col['Jusqu\'au']] = fin;
+    ligne[col['Active']] = 'oui';
+    ligne[col['Clé']] = ev.cle;
+    for (var j = 0; j < ligne.length; j++) { if (ligne[j] === undefined) { ligne[j] = ''; } }
+    feuille.appendRow(ligne);
+    connues[ev.cle] = true;
+    ajout++;
+  });
+  if (ajout) { Logger.log('Rumeurs : ' + ajout + ' nouvelle(s), visibles dans ' + nombre(R.RUMEUR_DELAI_HEURES, 6) + ' h.'); }
+}
+
+// Rumeurs qui circulent maintenant (pour /exec?action=rumeurs)
+function listeRumeurs() {
+  var R = lireReglages();
+  var f;
+  try { f = onglet('Rumeurs'); } catch (e) { return { ok: true, rumeurs: [] }; }
+  var v = f.getDataRange().getValues();
+  if (v.length < 2) { return { ok: true, rumeurs: [] }; }
+  var c = {};
+  COLONNES_RUMEURS.forEach(function (n) { c[n] = indexTete(v[0], n); });
+  var maintenant = new Date();
+  var liste = [];
+  v.slice(1).forEach(function (l, i) {
+    var t = c['Texte'] === -1 ? '' : texte(l[c['Texte']]);
+    if (!t) { return; }
+    if (c['Active'] !== -1 && simplifier(l[c['Active']]) === 'non') { return; }
+    var des = c['Visible dès'] === -1 ? null : dateDe(l[c['Visible dès']]);
+    var fin = c['Jusqu\'au'] === -1 ? null : dateDe(l[c['Jusqu\'au']]);
+    if (des && des > maintenant) { return; }
+    if (fin && fin <= maintenant) { return; }
+    var quand = des || (c['Date'] === -1 ? null : dateDe(l[c['Date']]));
+    liste.push({ texte: t, quand: quand ? quand.getTime() : 0, rang: i });
+  });
+  liste.sort(function (a, b) { return (b.quand - a.quand) || (b.rang - a.rang); });
+  return { ok: true, rumeurs: liste.slice(0, nombre(R.RUMEURS_MAX, 8)).map(function (x) { return x.texte; }) };
 }

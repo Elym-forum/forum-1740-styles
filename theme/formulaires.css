@@ -10,7 +10,7 @@
 html body#modernbb .sujet-cadre-1740.page-tete-1740 {
 	margin: 0 0 18px;
 	padding: var(--esp) !important;
-	background: rgba(22, 20, 15, 0.96) !important;
+	background: rgba(var(--r-22-20-15, 22, 20, 15), 0.96) !important;
 	background-clip: padding-box !important;
 }
 body#modernbb .page-tete-1740 h1.page-title { color: var(--texte-clair) !important; }
@@ -184,7 +184,7 @@ body#modernbb #main-content .btn {
 	padding: 0 16px !important;
 	border: 1px solid var(--ligne-forte) !important;
 	border-radius: 0 !important;
-	background: rgba(14, 13, 10, 0.55) var(--img-grain) !important;
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.55) var(--img-grain) !important;
 	box-shadow: none !important;
 	font-family: 'Alegreya SC', serif !important;
 	font-size: 15px !important;

@@ -37,9 +37,9 @@ body#modernbb #entete-1740 .entete-titre { font-family: 'Grenze Gotisch', serif 
 	inset: -10% -70%;
 	pointer-events: none;
 	background:
-		radial-gradient(ellipse 34% 20% at 28% 70%, rgba(206, 210, 186, 0.42), transparent 72%),
-		radial-gradient(ellipse 28% 14% at 62% 52%, rgba(206, 210, 186, 0.30), transparent 70%),
-		radial-gradient(ellipse 22% 10% at 80% 82%, rgba(206, 210, 186, 0.34), transparent 70%);
+		radial-gradient(ellipse 34% 20% at 28% 70%, rgba(var(--r-206-210-186, 206, 210, 186), 0.42), transparent 72%),
+		radial-gradient(ellipse 28% 14% at 62% 52%, rgba(var(--r-206-210-186, 206, 210, 186), 0.30), transparent 70%),
+		radial-gradient(ellipse 22% 10% at 80% 82%, rgba(var(--r-206-210-186, 206, 210, 186), 0.34), transparent 70%);
 	filter: blur(6px);
 	animation: derive-1740 22s ease-in-out infinite alternate;
 }
@@ -48,12 +48,12 @@ body#modernbb #entete-1740 .entete-titre { font-family: 'Grenze Gotisch', serif 
 	inset: 30% -70% -20% -70%;
 	animation-duration: 17s;
 	opacity: 0.7;
-	background: radial-gradient(ellipse 40% 26% at 50% 70%, rgba(206, 210, 186, 0.38), transparent 72%);
+	background: radial-gradient(ellipse 40% 26% at 50% 70%, rgba(var(--r-206-210-186, 206, 210, 186), 0.38), transparent 72%);
 }
 
 /* Rosette tracée au compas */
 #entete-1740 .rosette-entete { position: relative; filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.9)); }
-#entete-1740 .rosette-entete .fond-disque { fill: rgba(14, 13, 10, 0.6); }
+#entete-1740 .rosette-entete .fond-disque { fill: rgba(var(--r-14-13-10, 14, 13, 10), 0.6); }
 #entete-1740 .rosette-entete .anneau { fill: none; stroke: var(--accent); stroke-width: 0.9; stroke-dasharray: 340; animation: trace-l-1740 2.2s ease-out both; }
 #entete-1740 .rosette-entete .trait { fill: none; stroke: var(--accent-vif); stroke-width: 1.1; stroke-dasharray: 240; animation: trace-1740 1.8s ease-out both; }
 
@@ -107,13 +107,13 @@ body#modernbb #entete-1740 .entete-titre { font-family: 'Grenze Gotisch', serif 
 #entete-1740 .entete-reglages { display: flex; gap: 6px; align-items: center; }
 
 .pastille-1740 { width: 14px; height: 14px; padding: 0; border: 1px solid var(--ligne); cursor: pointer; }
-.pastille-1740[data-choix-theme="mousse"] { background: #7C8466; }
-.pastille-1740[data-choix-theme="rouille"] { background: #8E4A3A; }
-.pastille-1740[data-choix-theme="ocre"] { background: #A88B5A; }
+.pastille-1740[data-choix-theme="mousse"] { background: var(--h-7C8466, #7C8466); }
+.pastille-1740[data-choix-theme="rouille"] { background: var(--h-8E4A3A, #8E4A3A); }
+.pastille-1740[data-choix-theme="ocre"] { background: var(--h-A88B5A, #A88B5A); }
 .pastille-1740[aria-pressed="true"] { border-color: var(--texte); }
 
 /* Bouton clair/foncé : caché tant que le mode clair n'existe pas */
-.mode-1740 { display: none; margin-left: 4px; padding: 0 6px; height: 22px; border: 1px solid var(--ligne); background: transparent; color: var(--texte-doux); font-family: 'Alegreya SC', serif; font-size: 15px; cursor: pointer; }
+.mode-1740 { display: inline-block; margin-left: 4px; padding: 0 6px; height: 22px; border: 1px solid var(--ligne); background: transparent; color: var(--texte-doux); font-family: 'Alegreya SC', serif; font-size: 15px; cursor: pointer; }
 
 .musique-1740 {
 	display: inline-flex;
@@ -156,7 +156,7 @@ html.est-connecte .seulement-invite { display: none !important; }
 	align-items: center;
 	gap: 2px;
 	padding: 14px 0;
-	background: rgba(14, 13, 10, 0.97) var(--img-grain);
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.97) var(--img-grain);
 	border-right: 3px double var(--ligne-forte);
 }
 #barre-1740 .barre-rosette { margin-bottom: 4px; }
@@ -226,9 +226,9 @@ html.est-connecte .seulement-invite { display: none !important; }
 	padding: 0 3px;
 	box-sizing: border-box;
 	border-radius: 50%;
-	background: #7E3F31;
-	border: 1px solid #A85B47;
-	color: #F0E4D8;
+	background: var(--h-7E3F31, #7E3F31);
+	border: 1px solid var(--h-A85B47, #A85B47);
+	color: var(--h-F0E4D8, #F0E4D8);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -286,7 +286,7 @@ body#modernbb { padding-top: 0 !important; }
 	max-height: min(70vh, 520px);
 	display: flex;
 	flex-direction: column;
-	background: rgba(22, 20, 15, 0.98) var(--img-grain);
+	background: rgba(var(--r-22-20-15, 22, 20, 15), 0.98) var(--img-grain);
 	border: 1px solid var(--ligne-forte);
 	outline: 1px solid var(--ligne);
 	outline-offset: 3px;
@@ -464,7 +464,7 @@ body#modernbb #panneau-comptes-1740 .pc-formulaire input:focus { outline: 1px so
 #panneau-journal-1740 .pj-perso { position: relative; white-space: nowrap; max-width: 100%; padding: 3px 12px; border: 1px solid var(--ligne); background: transparent; font-family: 'Alegreya SC', serif; font-size: 14px; letter-spacing: 0.06em; color: var(--texte-doux); cursor: pointer; transition: color 0.2s, border-color 0.2s, background-color 0.2s; }
 #panneau-journal-1740 .pj-perso:hover { color: var(--texte-clair); border-color: var(--ligne-forte); }
 #panneau-journal-1740 .pj-perso[aria-pressed="true"] { color: var(--texte-clair); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
-#panneau-journal-1740 .pj-point { position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: #9E3B2E; box-shadow: 0 0 0 2px rgba(22, 20, 15, 0.98); }
+#panneau-journal-1740 .pj-point { position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--h-9E3B2E, #9E3B2E); box-shadow: 0 0 0 2px rgba(var(--r-22-20-15, 22, 20, 15), 0.98); }
 #panneau-journal-1740 .pj-onglets { display: flex; flex: 0 0 auto; border-bottom: 1px solid var(--ligne); }
 #panneau-journal-1740 .pj-onglet { flex: 1 1 0; position: relative; padding: 10px 8px 9px; border: none; background: transparent; font-family: 'Alegreya SC', serif; font-size: 15px; letter-spacing: 0.06em; color: var(--texte-doux); cursor: pointer; transition: color 0.2s; }
 #panneau-journal-1740 .pj-onglet:hover { color: var(--texte-clair); }
@@ -476,7 +476,7 @@ body#modernbb #panneau-comptes-1740 .pc-formulaire input:focus { outline: 1px so
 #panneau-journal-1740 .pj-sujet[data-etat="nouveau"] { background: rgba(var(--accent-rgb), 0.08); }
 #panneau-journal-1740 .pj-pastille { position: absolute; left: 11px; top: 50%; width: 10px; height: 10px; margin-top: -5px; padding: 0; border-radius: 50%; border: 1px solid var(--ligne-douce); background: transparent; cursor: default; }
 #panneau-journal-1740 .pj-sujet[data-etat="nouveau"] .pj-pastille { border-color: var(--accent-vif); background: var(--accent-vif); box-shadow: 0 0 6px rgba(var(--accent-vif-rgb), 0.6); cursor: pointer; }
-#panneau-journal-1740 .pj-avatar { display: block; width: 30px; height: 48px; overflow: hidden; outline: 1px solid var(--accent); outline-offset: 2px; line-height: 0; background: rgba(14, 13, 10, 0.6); }
+#panneau-journal-1740 .pj-avatar { display: block; width: 30px; height: 48px; overflow: hidden; outline: 1px solid var(--accent); outline-offset: 2px; line-height: 0; background: rgba(var(--r-14-13-10, 14, 13, 10), 0.6); }
 #panneau-journal-1740 .pj-avatar img { display: block; width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover; }
 #panneau-journal-1740 .pj-texte { min-width: 0; line-height: 1.35; }
 #panneau-journal-1740 .pj-titre { display: block; font-size: 16px; color: var(--accent-lien); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -510,4 +510,4 @@ body:has(.panneau-1740:not([hidden])) #barre-1740 .etiquette { display: none; }
 .panneau-1740 .pa-lien[hidden] { display: none; }
 .panneau-1740 .pa-lien:hover { color: var(--texte-clair); }
 .panneau-1740 .pa-lien[data-action="vider"] { margin-left: auto; }
-.panneau-1740 .pa-lien.a-confirmer { color: #C46A55; }
+.panneau-1740 .pa-lien.a-confirmer { color: var(--h-C46A55, #C46A55); }

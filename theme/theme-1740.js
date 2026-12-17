@@ -9,6 +9,7 @@
 	var CONFIG = window.CONFIG_1740 || {};
 	var THEMES = ['mousse', 'rouille', 'ocre'];
 	var CLE_THEME = 'theme1740';
+	var CLE_MODE = 'mode1740';   // « clair » ou « sombre » (défaut)
 
 	function $(sel, ctx) { return (ctx || document).querySelector(sel); }
 	function $$(sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)); }
@@ -80,6 +81,49 @@
 				var nom = b.getAttribute('data-choix-theme');
 				ecrireStockage(CLE_THEME, nom);
 				appliquerTheme(nom);
+			});
+		});
+	}
+
+	/* ------------------------------------------------------------------
+	   1 bis. Mode clair / sombre
+	   Posé sur <html data-mode="clair"> ; le choix est gardé dans le navigateur.
+	   Boutons : « clair / sombre » de l'en-tête (.mode-1740), et un outil de la barre
+	   s'il porte data-outil="mode". Pour éviter un éclair sombre au chargement,
+	   la même lecture est faite dans le script d'en-tête (overall_header).
+	   ------------------------------------------------------------------ */
+	var ICONE_LUNE_1740 = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path>';
+	var ICONE_SOLEIL_1740 = '<circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"></path>';
+	function appliquerMode(mode) {
+		var clair = mode === 'clair';
+		if (clair) { document.documentElement.setAttribute('data-mode', 'clair'); }
+		else { document.documentElement.removeAttribute('data-mode'); }
+		// Bouton de l'en-tête (à côté de la pastille du thème) : il dit le mode où l'on passera
+		$$('.mode-1740').forEach(function (b) {
+			b.textContent = clair ? 'sombre' : 'clair';
+			b.setAttribute('aria-pressed', clair ? 'true' : 'false');
+			b.setAttribute('aria-label', clair ? 'Passer au mode sombre' : 'Passer au mode clair');
+		});
+		$$('[data-outil="mode"]').forEach(function (b) {
+			var nom = clair ? 'Mode sombre' : 'Mode clair';
+			b.setAttribute('aria-pressed', clair ? 'true' : 'false');
+			b.setAttribute('aria-label', nom);
+			b.title = '';
+			var et = $('.etiquette', b);
+			if (et) { et.textContent = nom; }
+			var svg = $('svg', b);
+			// Le bouton montre le mode où l'on passera : la lune en clair, le soleil en sombre
+			if (svg) { svg.innerHTML = clair ? ICONE_LUNE_1740 : ICONE_SOLEIL_1740; }
+		});
+	}
+	function initMode() {
+		appliquerMode(lireStockage(CLE_MODE));
+		$$('.mode-1740, [data-outil="mode"]').forEach(function (b) {
+			b.addEventListener('click', function (e) {
+				e.preventDefault();
+				var mode = document.documentElement.getAttribute('data-mode') === 'clair' ? 'sombre' : 'clair';
+				ecrireStockage(CLE_MODE, mode);
+				appliquerMode(mode);
 			});
 		});
 	}
@@ -1453,22 +1497,73 @@
 		});
 	}
 
+	// Rumeurs de l'accueil : celles du Veilleur (/exec?action=rumeurs, gardées 10 minutes),
+	// sinon celles écrites dans le template. Une à la fois, en fondu.
 	function initRumeurs() {
-		var rumeurs = $$('#accueil-1740 .rumeur');
-		if (!rumeurs.length) { return; }
-		if (mouvementReduit() || rumeurs.length === 1) {
-			rumeurs.forEach(function (r) { r.classList.add('visible'); });
-			return;
+		var zone = $('#accueil-1740 .rumeurs-liste');
+		if (!zone) { return; }
+		var minuterie = null;
+		function demarrer() {
+			if (minuterie) { window.clearInterval(minuterie); minuterie = null; }
+			var rumeurs = $$('.rumeur', zone);
+			if (!rumeurs.length) { return; }
+			if (mouvementReduit() || rumeurs.length === 1) {
+				rumeurs.forEach(function (r) { r.classList.add('visible'); });
+				return;
+			}
+			var i = 0;
+			var duree = (CONFIG.dureeRumeur || 6) * 1000;
+			function suivante() {
+				if (mouvementReduit()) { return; } // animations réduites en cours de route : on fige la rumeur
+				rumeurs.forEach(function (r, j) { r.classList.toggle('visible', j === i); });
+				i = (i + 1) % rumeurs.length;
+			}
+			// Les rumeurs qui viennent d'être ajoutées à la page doivent d'abord être dessinées
+			// invisibles : sans ce temps, la première apparaîtrait d'un coup, sans souffle
+			void zone.offsetWidth;
+			window.requestAnimationFrame(function () { window.requestAnimationFrame(suivante); });
+			minuterie = window.setInterval(suivante, duree);
 		}
-		var i = 0;
-		var duree = (CONFIG.dureeRumeur || 6) * 1000;
-		function suivante() {
-			if (mouvementReduit()) { return; } // animations réduites en cours de route : on fige la rumeur
-			rumeurs.forEach(function (r, j) { r.classList.toggle('visible', j === i); });
-			i = (i + 1) % rumeurs.length;
+		function poser(liste) {
+			if (!liste || !liste.length) { return false; }
+			var cle = liste.join('\n');
+			var avant = zone.getAttribute('data-rumeurs');
+			if (avant === cle) { return true; }
+			zone.setAttribute('data-rumeurs', cle);
+			// Rumeurs du template au chargement : remplacées sans attendre
+			var visible = avant !== null ? $('.rumeur.visible', zone) : null;
+			if (visible && !mouvementReduit()) {
+				// Une rumeur est affichée : elle s'efface d'abord, puis la nouvelle liste prend sa place
+				if (minuterie) { window.clearInterval(minuterie); minuterie = null; }
+				visible.classList.remove('visible');
+				window.setTimeout(function () { remplacer(liste); }, 1100);
+				return true;
+			}
+			remplacer(liste);
+			return true;
 		}
-		suivante();
-		setInterval(suivante, duree);
+		function remplacer(liste) {
+			zone.innerHTML = '';
+			liste.forEach(function (t) {
+				var p = document.createElement('p');
+				p.className = 'rumeur';
+				p.textContent = t;
+				zone.appendChild(p);
+			});
+			demarrer();
+		}
+		var garde = null;
+		try { garde = JSON.parse(localStorage.getItem('rumeurs-1740') || 'null'); } catch (e) { /* rien */ }
+		if (!(garde && poser(garde.l))) { demarrer(); }
+		// Liste gardée 10 minutes ; une réponse vide n'est gardée qu'une minute
+		if (garde && Date.now() - garde.t < ((garde.l && garde.l.length) ? 10 : 1) * 60 * 1000) { return; }
+		var url = urlVeilleur1740('action=rumeurs');
+		if (!url || !window.fetch) { return; }
+		fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+			var l = d && d.ok && Array.isArray(d.rumeurs) ? d.rumeurs.filter(Boolean) : [];
+			try { localStorage.setItem('rumeurs-1740', JSON.stringify({ t: Date.now(), l: l })); } catch (e) { /* rien */ }
+			poser(l);
+		}).catch(function () { /* le Veilleur ne répond pas : les rumeurs du template restent */ });
 	}
 
 	/* ------------------------------------------------------------------
@@ -6619,6 +6714,7 @@
 		document.documentElement.classList.add('theme-1740');
 		lireReglages();
 		initThemes();
+		initMode();
 		initLecture();
 		initMembre();
 		initMusique();

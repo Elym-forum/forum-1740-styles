@@ -101,7 +101,7 @@
 	font-weight: 500;
 	color: var(--texte-clair);
 }
-.panneau-acces-1740 .acces-aide-1740 { display: block; margin-top: 8px; font-size: 16px; line-height: 1.35; color: #CFC8B8; }
+.panneau-acces-1740 .acces-aide-1740 { display: block; margin-top: 8px; font-size: 16px; line-height: 1.35; color: var(--h-CFC8B8, #CFC8B8); }
 .panneau-acces-1740 .acces-choix-1740 {
 	display: grid;
 	grid-auto-columns: 1fr;
@@ -114,7 +114,7 @@
 	min-height: 44px;
 	padding: 4px 8px;
 	border: 1px solid var(--ligne-douce);
-	background: #23201A;
+	background: var(--h-23201A, #23201A);
 	color: var(--texte-clair);
 	font-family: 'Alegreya', Georgia, serif;
 	font-size: 17px;
@@ -127,7 +127,7 @@
 .panneau-acces-1740 .acces-choix-1740 button[aria-pressed="true"] {
 	border-color: var(--accent-vif);
 	background: var(--accent-vif);
-	color: #16140F;
+	color: var(--h-16140F, #16140F);
 	font-weight: 500;
 }
 .panneau-acces-1740 .acces-choix-1740 button[aria-pressed="true"]::before { content: "\2713\00A0"; }
@@ -145,7 +145,7 @@
 	padding: 12px 16px;
 	border-top: 1px solid var(--ligne);
 	font-size: 16px;
-	color: #CFC8B8;
+	color: var(--h-CFC8B8, #CFC8B8);
 }
 .panneau-acces-1740 .acces-retablir-1740 {
 	min-height: 40px;
@@ -255,4 +255,4 @@ html[data-lecture-couleurs]:not([data-lecture-couleurs="gris"]) body#modernbb :i
 html[data-lecture-couleurs]:not([data-lecture-couleurs="gris"]) body#modernbb :is(.postbody, #preview) .content .statut-1740.faite { color: var(--couleur-bien-1740) !important; }
 html[data-lecture-couleurs]:not([data-lecture-couleurs="gris"]) body#modernbb :is(.postbody, #preview) .content .statut-1740.refusee { color: var(--couleur-mal-1740) !important; }
 html[data-lecture-couleurs]:not([data-lecture-couleurs="gris"]) body#modernbb :is(.postbody, #preview) .content .statut-1740.attente { color: var(--couleur-attente-1740) !important; }
-html[data-lecture-couleurs]:not([data-lecture-couleurs="gris"]) body#modernbb :is(.rosette-scelle circle.cire, .etat-sujet-1740 .e-scelle .cire) { fill: #4A3A2A; stroke: var(--couleur-mal-1740); }
+html[data-lecture-couleurs]:not([data-lecture-couleurs="gris"]) body#modernbb :is(.rosette-scelle circle.cire, .etat-sujet-1740 .e-scelle .cire) { fill: var(--h-4A3A2A, #4A3A2A); stroke: var(--couleur-mal-1740); }

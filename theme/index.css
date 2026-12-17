@@ -79,7 +79,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 	flex-direction: column;
 	align-items: center;
 	gap: 6px;
-	background: rgba(14, 13, 10, 0.4);
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.4);
 	text-align: center;
 }
 #accueil-1740 .periode-titre { font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.12em; color: var(--accent-clair); }
@@ -99,7 +99,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 #accueil-1740 .courroux-titre { font-family: 'Alegreya SC', serif; font-size: 16px; letter-spacing: 0.12em; color: var(--accent-clair); }
 #accueil-1740 .courroux-humeur { font-style: italic; font-size: 15px; color: var(--ocre-doux); }
 #accueil-1740 .jauge { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; padding: 3px; border: 1px solid var(--ligne); }
-#accueil-1740 .jauge span { height: 12px; background: rgba(58, 53, 43, 0.5); }
+#accueil-1740 .jauge span { height: 12px; background: rgba(var(--r-58-53-43, 58, 53, 43), 0.5); }
 #accueil-1740 .jauge span.rempli:nth-child(1) { background: var(--courroux-1); }
 #accueil-1740 .jauge span.rempli:nth-child(2) { background: var(--courroux-2); }
 #accueil-1740 .jauge span.rempli:nth-child(3) { background: var(--courroux-3); }
@@ -175,7 +175,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 #accueil-1740 .rumeur.visible { opacity: 1; filter: blur(0); }
 
 /* Emplacement de la chatbox */
-#accueil-1740 .veillee { border-top: 1px solid var(--ligne); background: rgba(14, 13, 10, 0.6); }
+#accueil-1740 .veillee { border-top: 1px solid var(--ligne); background: rgba(var(--r-14-13-10, 14, 13, 10), 0.6); }
 #accueil-1740 .veillee #chatbox-1740 { margin: 0; }
 .flamme-1740 { transform-origin: 50% 100%; animation: flamme-1740 1.9s ease-in-out infinite; }
 
@@ -258,7 +258,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 	padding: 14px 16px;
 	box-sizing: border-box;
 	color: var(--texte-clair) !important;
-	box-shadow: inset 0 -90px 60px -30px rgba(14, 13, 10, 0.95);
+	box-shadow: inset 0 -90px 60px -30px rgba(var(--r-14-13-10, 14, 13, 10), 0.95);
 	background-position: center;
 	background-size: cover;
 }
@@ -276,7 +276,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 	padding: 12px 18px;
 	box-sizing: border-box;
 	background: var(--fond) var(--img-bandeau) center / cover;
-	box-shadow: inset 0 -70px 50px -30px rgba(14, 13, 10, 0.95);
+	box-shadow: inset 0 -70px 50px -30px rgba(var(--r-14-13-10, 14, 13, 10), 0.95);
 }
 .chapitre-bandeau p { margin: 0; font-style: italic; font-size: 15px; color: var(--texte); }
 
@@ -302,7 +302,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 	gap: 2px;
 	padding: 12px 14px;
 	border: 1px solid var(--ligne-forte);
-	background: rgba(14, 13, 10, 0.5);
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.5);
 	color: var(--texte-clair) !important;
 	font-size: 19px;
 	line-height: 1.2;
@@ -383,7 +383,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 
 #legende-1740 {
 	border-top: 1px solid var(--ligne);
-	background: rgba(14, 13, 10, 0.45);
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.45);
 	padding: 8px 16px;
 	display: flex;
 	flex-wrap: wrap;
@@ -423,7 +423,7 @@ body#modernbb .panel.introduction .h3 { font-family: 'Grenze Gotisch', serif; fo
 .gf-groupe-1740.actif,
 .gf-groupe-1740:focus-visible { background: rgba(255, 255, 255, 0.035); outline-color: var(--gf); }
 .gf-losange-1740 { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
-.gf-losange-1740::before { content: ""; position: absolute; inset: 4px; border: 1px solid var(--gf); background: rgba(10, 9, 7, 0.6); transform: rotate(45deg); }
+.gf-losange-1740::before { content: ""; position: absolute; inset: 4px; border: 1px solid var(--gf); background: rgba(var(--r-10-9-7, 10, 9, 7), 0.6); transform: rotate(45deg); }
 .gf-losange-1740 svg { position: relative; width: 14px; height: 14px; fill: none; stroke: var(--gf); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .gf-desc-1740 { margin: 4px 0 0; height: 22px; line-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 15px; font-style: italic; color: var(--texte-doux); }
 .gf-desc-1740 b { font-style: normal; font-weight: 400; line-height: 0; }
@@ -549,7 +549,7 @@ body#modernbb #accueil-1740 ul.linklist.top {
 	margin: 0 !important;
 	padding: 7px 18px !important;
 	border-top: 1px solid var(--ligne) !important;
-	background: rgba(14, 13, 10, 0.35) !important;
+	background: rgba(var(--r-14-13-10, 14, 13, 10), 0.35) !important;
 	font-family: 'Alegreya SC', serif;
 	font-size: 15px;
 	letter-spacing: 0.06em;
@@ -692,7 +692,7 @@ html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740::before {
 	top: 0;
 	bottom: 0;
 	width: 56px;
-	background: linear-gradient(rgba(10, 9, 7, 0.55), rgba(10, 9, 7, 0.55)), var(--img-grain);
+	background: linear-gradient(rgba(var(--r-10-9-7, 10, 9, 7), 0.55), rgba(var(--r-10-9-7, 10, 9, 7), 0.55)), var(--img-grain);
 	border-right: 1px solid var(--ligne);
 	pointer-events: none;
 }
@@ -700,7 +700,7 @@ html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740 > .etat-174
 	position: relative;
 	justify-self: center;
 	border-radius: 50%;
-	background: radial-gradient(circle closest-side, #121110 94%, transparent 100%);
+	background: radial-gradient(circle closest-side, var(--h-121110, #121110) 94%, transparent 100%);
 }
 
 /* Titre du forum et sa jauge sur une même ligne */
@@ -709,7 +709,7 @@ html body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740 > .etat-174
 
 /* Jauge de courroux d'un lieu : mêmes cases, couleurs et braise que l'accueil */
 .jauge-lieu-1740 { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; padding: 2px; width: 140px; flex: none; border: 1px solid var(--ligne); box-sizing: border-box; }
-.jauge-lieu-1740 span { height: 6px; background: rgba(58, 53, 43, 0.5); }
+.jauge-lieu-1740 span { height: 6px; background: rgba(var(--r-58-53-43, 58, 53, 43), 0.5); }
 .jauge-lieu-1740.grande { width: 220px; gap: 3px; padding: 3px; }
 .jauge-lieu-1740.grande span { height: 10px; }
 .jauge-lieu-1740 span.rempli:nth-child(1) { background: var(--courroux-1); }
@@ -742,7 +742,7 @@ html body#modernbb .forum-tete-1740 .jauge-lieu-1740.grande { margin: 10px auto 
 #accueil-1740 .periode.almanach-1740:hover { background-color: rgba(var(--accent-rgb), 0.1); }
 #accueil-1740 .periode.almanach-1740:hover .periode-titre { color: var(--accent-vif); }
 #accueil-1740 .periode-reste { font-size: 15px; font-style: italic; color: var(--texte-doux); line-height: 1.2; }
-#accueil-1740 .periode-reste.proche { color: #B8705A; }
+#accueil-1740 .periode-reste.proche { color: var(--h-B8705A, #B8705A); }
 
 /* Icônes nouveau / lu / scellé des forums : plus grandes */
 html body#modernbb .chapitre-1740 .forum-1740 > .etat-1740 { width: 30px; height: 30px; }
@@ -759,10 +759,10 @@ html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740 {
 	gap: 0;
 	padding: 0 !important;
 	border: 1px solid var(--ligne) !important;
-	background: #1E1B15 var(--img-grain);
+	background: var(--h-1E1B15, #1E1B15) var(--img-grain);
 	transition: background-color 0.4s;
 }
-html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740:hover { background-color: #25211A; }
+html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740:hover { background-color: var(--h-25211A, #25211A); }
 html body#modernbb .chapitre-1740[data-gabarit="greffe"] .greffe-tete-1740 { flex: 1 1 auto; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: var(--esp); align-items: start; padding: var(--esp); }
 html body#modernbb .chapitre-1740[data-gabarit="greffe"] .greffe-tete-1740 > .etat-1740 { width: 30px; height: 30px; margin-top: 0; }
 html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-infos { gap: var(--esp-ligne); }
@@ -777,7 +777,7 @@ html body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-dernier {
 	border-left: none !important;
 	border-top: 1px solid var(--ligne);
 	padding: var(--esp) !important;
-	background: linear-gradient(rgba(10, 9, 7, 0.55), rgba(10, 9, 7, 0.55)), var(--img-grain);
+	background: linear-gradient(rgba(var(--r-10-9-7, 10, 9, 7), 0.55), rgba(var(--r-10-9-7, 10, 9, 7), 0.55)), var(--img-grain);
 }
 html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-ligne { display: flex; align-items: center; gap: var(--esp); }
 html body#modernbb .chapitre-1740[data-gabarit="greffe"] .dernier-avatar { width: 36px; height: 58px; }
