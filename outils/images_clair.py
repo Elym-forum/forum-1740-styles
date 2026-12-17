@@ -9,9 +9,9 @@ import cv2
 
 racine = pathlib.Path(__file__).resolve().parent.parent / 'theme' / 'img'
 # Teinte pâle de chaque thème : papier des gravures, fond de page, encre
-PAPIERS = {'mousse': (224, 229, 210), 'rouille': (234, 222, 216), 'ocre': (234, 227, 208)}
-FONDS = {'mousse': (194, 203, 174), 'rouille': (212, 194, 186), 'ocre': (214, 202, 174)}
-ENCRES = {'mousse': (44, 56, 33), 'rouille': (70, 42, 34), 'ocre': (66, 52, 32)}
+PAPIERS = {'mousse': (186, 187, 154), 'rouille': (204, 187, 179), 'ocre': (205, 194, 168)}
+FONDS = {'mousse': (160, 162, 127), 'rouille': (184, 163, 153), 'ocre': (186, 172, 142)}
+ENCRES = {'mousse': (38, 40, 22), 'rouille': (70, 42, 34), 'ocre': (66, 52, 32)}
 PAPIER = None
 
 def luminance(a):
