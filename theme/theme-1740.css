@@ -7853,7 +7853,21 @@ html[data-mode="clair"] :is(#entete-1740, .fiche-tete-1740) :is(a, span, strong,
 /* Boîte de titre des chapitres : #919B7C, le bloc le plus foncé */
 html[data-mode="clair"] .chapitre-1740 > .chapitre-tete { background-color: #919B7C; border-bottom: 1px solid var(--ligne); }
 
-/* Bande du nom au-dessus de l'avatar : fond uni hachuré, sans dégradé */
-html[data-mode="clair"] .fiche-tete-1740 { background: #A1AA90 var(--img-grain); }
+/* Blocs sombres du thème foncé (derniers écrits, bande des pastilles, tuiles du Grimoire,
+   légende des groupes, bande du nom) : #889273 */
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-dernier,
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740::before,
+html[data-mode="clair"] body#modernbb .sujet-1740::before,
+html[data-mode="clair"] #legende-1740,
+html[data-mode="clair"] .fiche-tete-1740 { background: #889273 var(--img-grain); }
+html[data-mode="clair"] .tuiles-1740 a { background: #889273 var(--img-grain); }
+html[data-mode="clair"] .tuiles-1740 a:hover { background: #7E8869 var(--img-grain); }
+
+/* Fiches du Greffe : même fond que le corps du chapitre */
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740 { background: var(--surface-pleine) var(--img-grain); }
 html[data-mode="clair"] .fiche-tete-1740::before { display: none; }
+
+/* Sujets : message #A1AA90, colonne de l'avatar #99A187, bande du nom #889273 (règle plus haut) */
+html[data-mode="clair"] body#modernbb .post.post-1740 { background-color: #A1AA90 !important; }
+html[data-mode="clair"] body#modernbb .post-1740 .postprofile.fiche-1740 { background: #99A187 var(--img-grain) !important; background-clip: padding-box !important; }
 

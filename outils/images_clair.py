@@ -5,7 +5,7 @@ restent à leur place ; seule l'échelle des clartés est déplacée vers les co
 - fond de page : #B5BDA8, bords plus sombres, taches plus claires ;
 - gravures : encre mousse foncée -> mousse claire, hachures intactes ;
 - cadre orné : plus pâle que le fond de page pour ressortir, motifs mousse foncée ;
-- grain des boîtes : le même motif, un peu plus marqué pour se voir sur du clair.
+- grain des boîtes : le même motif, aussi discret qu'en foncé.
 Usage : python3 outils/images_clair.py (depuis la racine du dépôt)."""
 import pathlib
 import numpy as np
@@ -59,7 +59,7 @@ def cadre(src, dst):
     Image.fromarray(np.dstack([out, im[..., 3]]).astype('uint8'), 'RGBA').save(dst)
 
 
-def grain(src, dst, force=2.6):
+def grain(src, dst, force=0.8):
     im = np.asarray(Image.open(src).convert('RGBA')).astype(float)
     out = np.zeros_like(im)
     out[..., :3] = GRAIN
