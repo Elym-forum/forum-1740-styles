@@ -177,13 +177,16 @@ html[data-mode="clair"] :is(#entete-1740, .fiche-tete-1740) :is(a, span, strong,
 html[data-mode="clair"] .chapitre-1740 > .chapitre-tete { background-color: #919B7C; border-bottom: 1px solid var(--ligne); }
 
 /* Blocs sombres du thème foncé (derniers écrits, bande des pastilles, tuiles du Grimoire,
-   légende des groupes, bande du nom) : comme le titre de chapitre, #919B7C */
+   légende des groupes, bande du nom, saison, Veillée) : comme le titre de chapitre, #919B7C */
 html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-dernier,
 html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740::before,
 html[data-mode="clair"] body#modernbb .sujet-1740::before,
 html[data-mode="clair"] #legende-1740,
+html[data-mode="clair"] #accueil-1740 .periode,
+html[data-mode="clair"] #accueil-1740 .veillee,
 html[data-mode="clair"] .fiche-tete-1740 { background: #919B7C var(--img-grain); }
 html[data-mode="clair"] .tuiles-1740 a { background: #919B7C var(--img-grain); }
+html[data-mode="clair"] #accueil-1740 .periode.almanach-1740:hover { background-color: #868F71; }
 html[data-mode="clair"] .tuiles-1740 a:hover { background: #868F71 var(--img-grain); }
 
 /* Fiches du Greffe : même fond que le corps du chapitre */
