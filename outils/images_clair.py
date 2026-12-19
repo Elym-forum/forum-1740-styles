@@ -1,59 +1,81 @@
 #!/usr/bin/env python3
-"""Fabrique les images du mode clair à partir de celles du mode sombre :
-gravures en encre sur papier, fond de papier, cadre recoloré.
+"""Fabrique les images du mode clair à partir de celles du mode foncé, en gardant leur structure :
+le grain, les taches claires, la vignette (bords plus sombres, centre plus lumineux) et les hachures
+restent à leur place ; seule l'échelle des clartés est déplacée vers les couleurs pâles.
+- fond de page : #B5BDA8, bords plus sombres, taches plus claires ;
+- gravures : encre mousse foncée -> mousse claire, hachures intactes ;
+- cadre orné : plus pâle que le fond de page pour ressortir, motifs mousse foncée ;
+- grain des boîtes : le même motif, un peu plus marqué pour se voir sur du clair.
 Usage : python3 outils/images_clair.py (depuis la racine du dépôt)."""
 import pathlib
 import numpy as np
 from PIL import Image
-import cv2
 
 racine = pathlib.Path(__file__).resolve().parent.parent / 'theme' / 'img'
-# Teinte pâle de chaque thème : papier des gravures, fond de page, encre
-PAPIERS = {'mousse': (186, 187, 154), 'rouille': (204, 187, 179), 'ocre': (205, 194, 168)}
-FONDS = {'mousse': (160, 162, 127), 'rouille': (184, 163, 153), 'ocre': (186, 172, 142)}
-ENCRES = {'mousse': (38, 40, 22), 'rouille': (70, 42, 34), 'ocre': (66, 52, 32)}
-PAPIER = None
+
+
+def rgb(h):
+    return np.array([int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)], float)
+
+
+# Trois couleurs par usage : la plus sombre, la médiane, la plus claire (mode clair, thème mousse)
+FOND = [rgb('#A0A891'), rgb('#B5BDA8'), rgb('#CAD0BE')]
+GRAVURE = [rgb('#5E684B'), rgb('#919B7C'), rgb('#BDC4AE')]
+CADRE = [rgb('#A1AA90'), rgb('#5F694C')]   # comme en foncé : motifs clairs qui ressortent sur le fond
+GRAIN = rgb('#1E2610')
+
 
 def luminance(a):
     return 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
 
-def gravure(src, dst, encre, PAPIER, gamma=0.45):
-    a = np.asarray(Image.open(src).convert('RGB')).astype(float)
-    L = luminance(a)
-    lo, hi = np.percentile(L, 1), np.percentile(L, 99.5)
-    t = np.clip((L - lo) / (hi - lo + 1e-6), 0, 1) ** gamma   # 0 = encre, 1 = papier
-    out = encre * (1 - t[..., None]) + PAPIER * t[..., None]
-    Image.fromarray(out.astype('uint8')).save(dst, quality=88)
 
-def cadre(src, dst, encre, PAPIER):
+def degrade(L, stops, mediane=0.5):
+    """Clarté d'origine -> couleur, en trois points ; la clarté médiane de l'image tombe sur la couleur médiane."""
+    lo, hi = np.percentile(L, 0.5), np.percentile(L, 99.8)
+    t = np.clip((L - lo) / (hi - lo + 1e-6), 0, 1)
+    m = float(np.median(t))
+    if 0.02 < m < 0.98:
+        t = t ** (np.log(mediane) / np.log(m))
+    a, b, c = stops
+    t3 = t[..., None]
+    bas = a + (b - a) * np.clip(t3 * 2, 0, 1)
+    haut = b + (c - b) * np.clip(t3 * 2 - 1, 0, 1)
+    return np.where(t3 < 0.5, bas, haut)
+
+
+def image_vers(src, dst, stops, mediane=0.5):
+    a = np.asarray(Image.open(src).convert('RGB')).astype(float)
+    out = degrade(luminance(a), stops, mediane)
+    Image.fromarray(np.clip(out, 0, 255).astype('uint8')).save(dst, quality=90)
+
+
+def cadre(src, dst):
     im = np.asarray(Image.open(src).convert('RGBA')).astype(float)
     L = luminance(im) / 255.0
-    lo, hi = np.percentile(L[im[..., 3] > 0], 2), np.percentile(L[im[..., 3] > 0], 99)
-    t = np.clip((L - lo) / (hi - lo + 1e-6), 0, 1)   # clair d'origine -> encre
-    rgb = PAPIER * (1 - t[..., None]) + encre * t[..., None]
-    out = np.dstack([rgb, im[..., 3]]).astype('uint8')
-    Image.fromarray(out, 'RGBA').save(dst)
+    vis = im[..., 3] > 0
+    lo, hi = np.percentile(L[vis], 2), np.percentile(L[vis], 99)
+    t = np.clip((L - lo) / (hi - lo + 1e-6), 0, 1)[..., None]
+    out = CADRE[0] * (1 - t) + CADRE[1] * t
+    Image.fromarray(np.dstack([out, im[..., 3]]).astype('uint8'), 'RGBA').save(dst)
 
-def fond(dst, graine, PAPIER_FOND):
-    W, H = 2200, 1400
-    rng = np.random.default_rng(graine)
-    y, x = np.mgrid[0:H, 0:W]
-    d = np.sqrt(((x - W / 2) / (W / 2)) ** 2 + ((y - H / 2) / (H / 2)) ** 2)
-    base = PAPIER_FOND[None, None, :] * (1 - 0.10 * np.clip(d - 0.3, 0, 1)[..., None])
-    grain = rng.normal(0, 4, (H, W))[..., None]
-    nuages = cv2.GaussianBlur(rng.normal(0, 1, (H // 8, W // 8)).astype('float32'), (0, 0), 6)
-    nuages = cv2.resize(nuages, (W, H))[..., None] * 10
-    Image.fromarray(np.clip(base + grain + nuages, 0, 255).astype('uint8')).save(dst, quality=85)
 
-for theme, encre in ENCRES.items():
+def grain(src, dst, force=2.6):
+    im = np.asarray(Image.open(src).convert('RGBA')).astype(float)
+    out = np.zeros_like(im)
+    out[..., :3] = GRAIN
+    out[..., 3] = np.clip(im[..., 3] * force, 0, 255)
+    Image.fromarray(out.astype('uint8'), 'RGBA').save(dst)
+
+
+for theme in ['mousse', 'rouille', 'ocre']:
     dossier = racine / theme
     sortie = dossier / 'clair'
     sortie.mkdir(exist_ok=True)
-    e = np.array(encre, float)
+    nom_fond = 'fond-2.jpg' if (dossier / 'fond-2.jpg').exists() else 'fond.jpg'
+    image_vers(dossier / nom_fond, sortie / 'fond.jpg', FOND)
     for nom in ['gravure-entete.jpg', 'gravure-panneau-1.jpg', 'gravure-panneau-2.jpg', 'gravure-bandeau.jpg']:
         if (dossier / nom).exists():
-            gravure(dossier / nom, sortie / nom, e, np.array(PAPIERS[theme], float))
-    if (dossier / 'cadre.png').exists():
-        cadre(dossier / 'cadre.png', sortie / 'cadre.png', e, np.array(PAPIERS[theme], float))
-    fond(sortie / 'fond.jpg', {'mousse': 3, 'rouille': 5, 'ocre': 7}[theme], np.array(FONDS[theme], float))
+            image_vers(dossier / nom, sortie / nom, GRAVURE, 0.55)
+    cadre(dossier / 'cadre.png', sortie / 'cadre.png')
+    grain(dossier / 'grain.png', sortie / 'grain.png')
     print(theme, ':', sorted(p.name for p in sortie.iterdir()))

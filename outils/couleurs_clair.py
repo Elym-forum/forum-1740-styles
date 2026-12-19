@@ -16,61 +16,58 @@ for f in fichiers:
     hexes |= set(re.findall(r'var\(--h-([0-9A-F]{6}),', t))
     rgbs |= set(re.findall(r'var\(--r-(\d+)-(\d+)-(\d+),', t))
 
-# Palette de chaque thème en mode clair
-THEMES = {
-    'mousse': {
-        'boite': (186, 187, 154), 'page': (160, 162, 127), 'voile': (166, 168, 132),
-        'vars': {
-            '--fond': '#A0A27F', '--fond-nuit': '#ABAD8A', '--surface': 'rgba(186, 187, 154, 0.96)', '--surface-pleine': '#BABB9A',
-            '--ligne': '#888A66', '--ligne-forte': '#727456', '--ligne-douce': '#67694C',
-            '--texte': '#1E1F12', '--texte-clair': '#121309', '--texte-doux': '#43442E', '--texte-murmure': '#2C2D1C', '--ocre-doux': '#5C481D',
-            '--accent': '#525A2E', '--accent-clair': '#434A24', '--accent-lien': '#393F1D', '--accent-vif': '#2D3316',
-            '--accent-rgb': '82, 90, 46', '--accent-vif-rgb': '45, 51, 22'}},
-    'rouille': {
-        'boite': (204, 187, 179), 'page': (184, 163, 153), 'voile': (186, 166, 156),
-        'vars': {
-            '--fond': '#B8A399', '--fond-nuit': '#C3B0A6', '--surface': 'rgba(204, 187, 179, 0.96)', '--surface-pleine': '#CCBBB3',
-            '--ligne': '#A08479', '--ligne-forte': '#8A6C61', '--ligne-douce': '#7D5F54',
-            '--texte': '#2A1A15', '--texte-clair': '#1C100C', '--texte-doux': '#553D35', '--texte-murmure': '#3A2722', '--ocre-doux': '#6A4420',
-            '--accent': '#7A3E30', '--accent-clair': '#683328', '--accent-lien': '#5E2D22', '--accent-vif': '#4C231A',
-            '--accent-rgb': '122, 62, 48', '--accent-vif-rgb': '76, 35, 26'}},
-    'ocre': {
-        'boite': (205, 194, 168), 'page': (186, 172, 142), 'voile': (188, 175, 145),
-        'vars': {
-            '--fond': '#BAAC8E', '--fond-nuit': '#C4B89C', '--surface': 'rgba(205, 194, 168, 0.96)', '--surface-pleine': '#CDC2A8',
-            '--ligne': '#A3916B', '--ligne-forte': '#8C7A55', '--ligne-douce': '#7F6E4B',
-            '--texte': '#271F12', '--texte-clair': '#1A140A', '--texte-doux': '#51462F', '--texte-murmure': '#382F1F', '--ocre-doux': '#6A4A1C',
-            '--accent': '#75592F', '--accent-clair': '#634B26', '--accent-lien': '#5A431F', '--accent-vif': '#483518',
-            '--accent-rgb': '117, 89, 47', '--accent-vif-rgb': '72, 53, 24'}},
+# Mode clair : la palette « Moss green » ; fond de page en mousse foncée, corps du forum en mousse claire.
+def hx(c):
+    return '#%02X%02X%02X' % c
+def depuis_hex(h):
+    h = h.strip().lstrip('#')
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+def hls_vers(h, l, s_):
+    r, g, b = colorsys.hls_to_rgb(h, max(0, min(1, l)), max(0, min(1, s_)))
+    return round(r * 255), round(g * 255), round(b * 255)
+
+TEINTE = 0.22   # mousse (vert tirant sur le jaune)
+# Couleurs de l'essai d'Elym (gradient map) : page #B5BDA8, boîtes #A9B199, bandes #A1AA90, titres de chapitre #919B7C
+# Voiles sombres posés sur les boîtes (bandes de titres, derniers écrits, saison…) : ils assombrissent
+# aussi en clair, avec une mousse très foncée, pour garder les mêmes différences que le thème foncé
+VOILES = {(14, 13, 10): (153, 163, 135), (10, 9, 7): (146, 156, 128), (22, 20, 15): (169, 177, 153), (31, 28, 22): (177, 185, 162)}
+def clair(r, g, b, theme=None):
+    if (r, g, b) in VOILES:
+        return VOILES[(r, g, b)]
+    h, l, s_ = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    if l < 0.16:
+        # fonds : mousse ; les écarts du thème foncé sont amplifiés pour que chaque bloc se distingue
+        return hls_vers(0.23, min(0.6 + l * 0.9, 0.7), 0.13)
+    if s_ < 0.3 and l < 0.5:
+        return hls_vers(TEINTE, max(0.2, 0.46 - l * 0.5), 0.3)  # filets : mousse foncée
+    if s_ < 0.3:
+        return hls_vers(TEINTE, 0.06 + (1 - l) * 0.35, 0.3)     # textes clairs : mousse presque noire
+    return hls_vers(h, min(l * 0.5, 0.3), s_ * 1.1)             # couleurs vives : même teinte, foncées
+
+BASE = {
+    '--fond': '#B5BDA8', '--fond-nuit': '#A1AA90', '--surface': 'rgba(169, 177, 153, 0.97)', '--surface-pleine': '#A9B199',
+    '--ligne': '#8A9474', '--ligne-forte': '#6E785A', '--ligne-douce': '#5F694C',
+    '--texte': '#1C2410', '--texte-clair': '#121808', '--texte-doux': '#414A33', '--texte-murmure': '#26301A', '--ocre-doux': '#5E4414',
 }
+ACCENTS = {
+    'mousse': {'--accent': '#3E4E22', '--accent-clair': '#34431C', '--accent-lien': '#2F3D18', '--accent-vif': '#263214'},
+    'rouille': {'--accent': '#8E4A3A', '--accent-clair': '#7A3E30', '--accent-lien': '#70372A', '--accent-vif': '#5C2C21'},
+    'ocre': {'--accent': '#8A6A3C', '--accent-clair': '#75592F', '--accent-lien': '#6B5028', '--accent-vif': '#574020'},
+}
+def palette(theme):
+    v = dict(BASE)
+    v.update(ACCENTS[theme])
+    v['--accent-rgb'] = '%d, %d, %d' % depuis_hex(v['--accent'])
+    v['--accent-vif-rgb'] = '%d, %d, %d' % depuis_hex(v['--accent-vif'])
+    return {'vars': v}
 
-def hls(c):
-    return colorsys.rgb_to_hls(*[x / 255 for x in c])
-
-def clair(r, g, b, theme):
-    p = THEMES[theme]
-    if (r, g, b) in ((14, 13, 10), (10, 9, 7)):
-        return p['voile']                 # voiles sombres -> teinte pâle un peu plus foncée
-    if (r, g, b) in ((22, 20, 15), (31, 28, 22)):
-        return p['boite']                 # boîtes et panneaux -> teinte pâle claire
-    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-    if s < 0.22 or l < 0.2:
-        # Gris et noirs : clarté inversée, ramenée entre l'encre et la teinte des boîtes du thème
-        th, tl, ts = hls(p['boite'])
-        l2 = tl * (1 - l) + 0.1 * l
-        h2, s2 = th, ts * (0.9 if l < 0.5 else 0.6)
-    else:
-        # Couleurs vives : assombries pour rester lisibles sur le pâle
-        l2 = min(max(l * 0.62, 0.2), 0.36)
-        h2, s2 = h, min(1.0, s * 1.05)
-    r2, g2, b2 = colorsys.hls_to_rgb(h2, l2, s2)
-    return round(r2 * 255), round(g2 * 255), round(b2 * 255)
+THEMES = {t: palette(t) for t in ['mousse', 'rouille', 'ocre']}
 
 def bloc(theme, avec_images=True):
     p = THEMES[theme]
     l = ['\t%s: %s;' % kv for kv in p['vars'].items()]
     if avec_images:
-        for var, nom in [('--img-fond', 'fond.jpg'), ('--img-cadre', 'cadre.png'), ('--img-entete', 'gravure-entete.jpg'),
+        for var, nom in [('--img-fond', 'fond.jpg'), ('--img-cadre', 'cadre.png'), ('--img-grain', 'grain.png'), ('--img-entete', 'gravure-entete.jpg'),
                          ('--img-panneau-1', 'gravure-panneau-1.jpg'), ('--img-panneau-2', 'gravure-panneau-2.jpg'), ('--img-bandeau', 'gravure-bandeau.jpg')]:
             l.append('\t%s: url("img/%s/clair/%s");' % (var, theme, nom))
     l.append('')
@@ -146,15 +143,13 @@ for f in fichiers:
                     '--accent-lien: #1F2A10; --accent-vif: #18200A; --surface: #CDD4BA; --surface-pleine: #CDD4BA; --img-grain: none;')
         regles.append(',\n'.join(sels) + ' { ' + ' '.join(decl.split()) + ' }')
 
-# Îlots sombres : en mode clair, les gravures (en-tête, bandeaux, panneaux) restent sombres,
-# avec leurs textes clairs, pour garder le logo et les visuels lisibles
+# Îlot sombre : en mode clair, l'en-tête garde sa gravure sombre et ses textes clairs (logo lisible)
 sombre = {}
 t = (racine / 'themes.css').read_text(encoding='utf-8')
 bloc_sombre = t[t.index('{') + 1:t.index('}')]
 for k, v in re.findall(r'(--[a-z0-9-]+)\s*:\s*([^;]+);', bloc_sombre):
     sombre[k] = v.strip()
-ilots = ['#entete-1740', ':is(.postbody, #preview, .balises-1740) .content .bandeau', '.chapitre-bandeau', '.fiche-tete-1740',
-         '.chapitre-1740[data-gabarit="fondements"] .chapitre-panneau', '.chapitre-1740[data-gabarit="feu"] .chapitre-panneau']
+ilots = ['#entete-1740']
 ilot = ',\n'.join('html[data-mode="clair"] ' + i for i in ilots) + ' {\n' + '\n'.join('\t%s: %s;' % kv for kv in sombre.items() if not kv[0].startswith('--courroux'))
 ilot += '\n' + '\n'.join('\t--h-%s: #%s;' % (h, h) for h in sorted(hexes)) + '\n' + '\n'.join('\t--r-%s-%s-%s: %s, %s, %s;' % (r, g, b, r, g, b) for (r, g, b) in sorted(rgbs, key=lambda x: tuple(map(int, x))))
 ilot += '\n\tcolor-scheme: dark;\n}'
@@ -177,6 +172,14 @@ html[data-mode="clair"] body:not(#x) :is(a, span, strong, b, font)[style*="; col
 html[data-mode="clair"] .fiche-ame-1740 .nom-1740,
 html[data-mode="clair"] .gf-groupe-1740 { filter: brightness(0.55) saturate(1.3); }
 html[data-mode="clair"] :is(#entete-1740, .fiche-tete-1740) :is(a, span, strong, b, font)[style] { filter: none; }
+
+/* Boîte de titre des chapitres : #919B7C, le bloc le plus foncé */
+html[data-mode="clair"] .chapitre-1740 > .chapitre-tete { background-color: #919B7C; border-bottom: 1px solid var(--ligne); }
+
+/* Bande du nom au-dessus de l'avatar : fond uni hachuré, sans dégradé */
+html[data-mode="clair"] .fiche-tete-1740 { background: #A1AA90 var(--img-grain); }
+html[data-mode="clair"] .fiche-tete-1740::before { display: none; }
+
 """
 (racine / 'clair.css').write_text(css, encoding='utf-8')
 print('clair.css :', len(hexes), 'couleurs hex,', len(rgbs), 'rgba')
