@@ -348,114 +348,7 @@ html[data-mode="clair"][data-lecture-contraste="fort"],
 html[data-mode="clair"][data-lecture-contraste="fort"][data-theme] { --texte: #0E1408; --texte-clair: #070B03; --texte-doux: #2A3320; --texte-murmure: #18200F; --ligne: #5F6B47; --ligne-forte: #4C573A; --ligne-douce: #3E4930; --accent-clair: #2A3518; --accent-lien: #1F2A10; --accent-vif: #18200A; --surface: #CDD4BA; --surface-pleine: #CDD4BA; --img-grain: none; }
 
 /* Îlots sombres : gravures de l'en-tête, des bandeaux et des panneaux */
-html[data-mode="clair"] #entete-1740 {
-	--fond: #16140F;
-	--fond-nuit: #0E0D0A;
-	--surface: rgba(31, 28, 22, 0.96);
-	--surface-pleine: #1F1C16;
-	--ligne: #3A352B;
-	--ligne-forte: #4A4536;
-	--ligne-douce: #5A5444;
-	--texte: #DDD6C6;
-	--texte-clair: #E8E2D4;
-	--texte-doux: #A9A190;
-	--texte-murmure: #CFC8B8;
-	--ocre-doux: #C9A982;
-	--accent: #7C8466;
-	--accent-clair: #A9B08F;
-	--accent-lien: #B3BA98;
-	--accent-vif: #C9CDB4;
-	--accent-rgb: 124, 132, 102;
-	--accent-vif-rgb: 201, 205, 180;
-	--img-fond: url("img/mousse/fond-2.jpg");
-	--img-cadre: url("img/mousse/cadre.png");
-	--img-grain: url("img/mousse/grain.png");
-	--img-entete: url("img/mousse/gravure-entete.jpg");
-	--img-panneau-1: url("img/mousse/gravure-panneau-1.jpg");
-	--img-panneau-2: url("img/mousse/gravure-panneau-2.jpg");
-	--img-bandeau: url("img/mousse/gravure-bandeau.jpg");
-	--h-121110: #121110;
-	--h-15130F: #15130F;
-	--h-16140F: #16140F;
-	--h-17150F: #17150F;
-	--h-1B1912: #1B1912;
-	--h-1D1A13: #1D1A13;
-	--h-1E1B15: #1E1B15;
-	--h-23201A: #23201A;
-	--h-25211A: #25211A;
-	--h-2A2218: #2A2218;
-	--h-2E261A: #2E261A;
-	--h-2E2A22: #2E2A22;
-	--h-3A352B: #3A352B;
-	--h-3B2E1E: #3B2E1E;
-	--h-3E4A2A: #3E4A2A;
-	--h-4A3A2A: #4A3A2A;
-	--h-4E2A22: #4E2A22;
-	--h-4E4434: #4E4434;
-	--h-5A2418: #5A2418;
-	--h-5A4A33: #5A4A33;
-	--h-5A5444: #5A5444;
-	--h-6A5A44: #6A5A44;
-	--h-6E3A2E: #6E3A2E;
-	--h-6E95AE: #6E95AE;
-	--h-7A6A45: #7A6A45;
-	--h-7A7466: #7A7466;
-	--h-7C8466: #7C8466;
-	--h-7E3F31: #7E3F31;
-	--h-8A7452: #8A7452;
-	--h-8A8270: #8A8270;
-	--h-8E4A3A: #8E4A3A;
-	--h-9A5444: #9A5444;
-	--h-9C978A: #9C978A;
-	--h-9E3B2E: #9E3B2E;
-	--h-A85B47: #A85B47;
-	--h-A88B5A: #A88B5A;
-	--h-A9A190: #A9A190;
-	--h-A9B08F: #A9B08F;
-	--h-B06A55: #B06A55;
-	--h-B5584A: #B5584A;
-	--h-B8705A: #B8705A;
-	--h-C08A78: #C08A78;
-	--h-C46A55: #C46A55;
-	--h-C48C78: #C48C78;
-	--h-C9A982: #C9A982;
-	--h-C9B27A: #C9B27A;
-	--h-C9CDB4: #C9CDB4;
-	--h-CFC2A2: #CFC2A2;
-	--h-CFC8B8: #CFC8B8;
-	--h-D3C7A8: #D3C7A8;
-	--h-D8CCAE: #D8CCAE;
-	--h-E3B868: #E3B868;
-	--h-E6E2D3: #E6E2D3;
-	--h-E8C9B8: #E8C9B8;
-	--h-E8E2D4: #E8E2D4;
-	--h-F0E4D8: #F0E4D8;
-	--r-10-9-7: 10, 9, 7;
-	--r-14-13-10: 14, 13, 10;
-	--r-18-17-16: 18, 17, 16;
-	--r-22-20-15: 22, 20, 15;
-	--r-40-18-14: 40, 18, 14;
-	--r-44-40-32: 44, 40, 32;
-	--r-58-53-43: 58, 53, 43;
-	--r-60-45-25: 60, 45, 25;
-	--r-60-48-30: 60, 48, 30;
-	--r-74-69-54: 74, 69, 54;
-	--r-80-60-30: 80, 60, 30;
-	--r-90-70-40: 90, 70, 40;
-	--r-90-74-51: 90, 74, 51;
-	--r-90-84-68: 90, 84, 68;
-	--r-110-149-174: 110, 149, 174;
-	--r-124-132-102: 124, 132, 102;
-	--r-142-74-58: 142, 74, 58;
-	--r-168-91-71: 168, 91, 71;
-	--r-168-139-90: 168, 139, 90;
-	--r-169-176-143: 169, 176, 143;
-	--r-184-112-90: 184, 112, 90;
-	--r-201-178-122: 201, 178, 122;
-	--r-206-210-186: 206, 210, 186;
-	--r-227-184-104: 227, 184, 104;
-	color-scheme: dark;
-}
+
 
 /* Portraits et visuels : un passe-partout sombre, pour que les images sombres restent à leur place */
 html[data-mode="clair"] :is(.portrait-cadre-1740, .vp-portrait-cadre-1740) { background-color: #16140F; }
@@ -470,7 +363,29 @@ html[data-mode="clair"] .gf-groupe-1740 { filter: brightness(0.55) saturate(1.3)
 html[data-mode="clair"] :is(#entete-1740, .fiche-tete-1740) :is(a, span, strong, b, font)[style] { filter: none; }
 
 /* Boîte de titre des chapitres : #919B7C, le bloc le plus foncé */
-html[data-mode="clair"] .chapitre-1740 > .chapitre-tete { background-color: #919B7C; border-bottom: 1px solid var(--ligne); }
+html[data-mode="clair"] .chapitre-1740 > .chapitre-tete { background-color: #919B7C; border-bottom: 1px solid var(--ligne-bloc); }
+
+/* Filets un peu plus foncés autour des blocs foncés, pour bien les séparer */
+html[data-mode="clair"] { --ligne-bloc: #78825F; }
+html[data-mode="clair"] body#modernbb .chapitre-1740 .forum-dernier,
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740,
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740::before,
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740,
+html[data-mode="clair"] body#modernbb .sujet-1740::before,
+html[data-mode="clair"] .tuiles-1740 a,
+html[data-mode="clair"] #legende-1740,
+html[data-mode="clair"] #accueil-1740 .periode,
+html[data-mode="clair"] #accueil-1740 .veillee,
+html[data-mode="clair"] .fiche-tete-1740,
+html[data-mode="clair"] #entete-1740 .entete-nav a { border-color: var(--ligne-bloc) !important; }
+
+/* En-tête en clair : boutons comme les blocs foncés, rosette sans halo noir */
+html[data-mode="clair"] #entete-1740 .entete-nav a { background: #919B7C var(--img-grain); }
+html[data-mode="clair"] #entete-1740 .entete-nav a:hover { background: #868F71 var(--img-grain); }
+html[data-mode="clair"] #entete-1740 .rosette-entete { filter: drop-shadow(0 0 8px rgba(45, 55, 30, 0.35)); }
+html[data-mode="clair"] #entete-1740 .rosette-entete .fond-disque { fill: rgba(38, 46, 26, 0.55); }
+html[data-mode="clair"] #entete-1740 .rosette-entete .anneau { stroke: #E4E8D6; }
+html[data-mode="clair"] #entete-1740 .rosette-entete .trait { stroke: #F2F4EA; }
 
 /* Blocs sombres du thème foncé (derniers écrits, bande des pastilles, tuiles du Grimoire,
    légende des groupes, bande du nom, saison, Veillée) : comme le titre de chapitre, #919B7C */

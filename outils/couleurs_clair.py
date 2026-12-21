@@ -149,10 +149,12 @@ t = (racine / 'themes.css').read_text(encoding='utf-8')
 bloc_sombre = t[t.index('{') + 1:t.index('}')]
 for k, v in re.findall(r'(--[a-z0-9-]+)\s*:\s*([^;]+);', bloc_sombre):
     sombre[k] = v.strip()
-ilots = ['#entete-1740']
+ilots = []
 ilot = ',\n'.join('html[data-mode="clair"] ' + i for i in ilots) + ' {\n' + '\n'.join('\t%s: %s;' % kv for kv in sombre.items() if not kv[0].startswith('--courroux'))
 ilot += '\n' + '\n'.join('\t--h-%s: #%s;' % (h, h) for h in sorted(hexes)) + '\n' + '\n'.join('\t--r-%s-%s-%s: %s, %s, %s;' % (r, g, b, r, g, b) for (r, g, b) in sorted(rgbs, key=lambda x: tuple(map(int, x))))
 ilot += '\n\tcolor-scheme: dark;\n}'
+if not ilots:
+    ilot = ''
 
 css += """
 /* Couleurs propres aux codes (groupes, contraste renforcé), assombries pour le mode clair */
@@ -174,7 +176,29 @@ html[data-mode="clair"] .gf-groupe-1740 { filter: brightness(0.55) saturate(1.3)
 html[data-mode="clair"] :is(#entete-1740, .fiche-tete-1740) :is(a, span, strong, b, font)[style] { filter: none; }
 
 /* Boîte de titre des chapitres : #919B7C, le bloc le plus foncé */
-html[data-mode="clair"] .chapitre-1740 > .chapitre-tete { background-color: #919B7C; border-bottom: 1px solid var(--ligne); }
+html[data-mode="clair"] .chapitre-1740 > .chapitre-tete { background-color: #919B7C; border-bottom: 1px solid var(--ligne-bloc); }
+
+/* Filets un peu plus foncés autour des blocs foncés, pour bien les séparer */
+html[data-mode="clair"] { --ligne-bloc: #78825F; }
+html[data-mode="clair"] body#modernbb .chapitre-1740 .forum-dernier,
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="greffe"] .forum-1740,
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740::before,
+html[data-mode="clair"] body#modernbb .chapitre-1740[data-gabarit="terres"] .forum-1740,
+html[data-mode="clair"] body#modernbb .sujet-1740::before,
+html[data-mode="clair"] .tuiles-1740 a,
+html[data-mode="clair"] #legende-1740,
+html[data-mode="clair"] #accueil-1740 .periode,
+html[data-mode="clair"] #accueil-1740 .veillee,
+html[data-mode="clair"] .fiche-tete-1740,
+html[data-mode="clair"] #entete-1740 .entete-nav a { border-color: var(--ligne-bloc) !important; }
+
+/* En-tête en clair : boutons comme les blocs foncés, rosette sans halo noir */
+html[data-mode="clair"] #entete-1740 .entete-nav a { background: #919B7C var(--img-grain); }
+html[data-mode="clair"] #entete-1740 .entete-nav a:hover { background: #868F71 var(--img-grain); }
+html[data-mode="clair"] #entete-1740 .rosette-entete { filter: drop-shadow(0 0 8px rgba(45, 55, 30, 0.35)); }
+html[data-mode="clair"] #entete-1740 .rosette-entete .fond-disque { fill: rgba(38, 46, 26, 0.55); }
+html[data-mode="clair"] #entete-1740 .rosette-entete .anneau { stroke: #E4E8D6; }
+html[data-mode="clair"] #entete-1740 .rosette-entete .trait { stroke: #F2F4EA; }
 
 /* Blocs sombres du thème foncé (derniers écrits, bande des pastilles, tuiles du Grimoire,
    légende des groupes, bande du nom, saison, Veillée) : comme le titre de chapitre, #919B7C */

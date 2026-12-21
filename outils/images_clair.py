@@ -20,7 +20,7 @@ def rgb(h):
 
 # Trois couleurs par usage : la plus sombre, la médiane, la plus claire (mode clair, thème mousse)
 FOND = [rgb('#A0A891'), rgb('#B5BDA8'), rgb('#CAD0BE')]
-GRAVURE = [rgb('#5E684B'), rgb('#919B7C'), rgb('#BDC4AE')]
+GRAVURE = [rgb('#353D26'), rgb('#717C5A'), rgb('#B6BDA4')]   # plus foncé et plus contrasté que le fond
 CADRE = [rgb('#A1AA90'), rgb('#5F694C')]   # comme en foncé : motifs clairs qui ressortent sur le fond
 GRAIN = rgb('#1E2610')
 
@@ -75,7 +75,7 @@ for theme in ['mousse', 'rouille', 'ocre']:
     image_vers(dossier / nom_fond, sortie / 'fond.jpg', FOND)
     for nom in ['gravure-entete.jpg', 'gravure-panneau-1.jpg', 'gravure-panneau-2.jpg', 'gravure-bandeau.jpg']:
         if (dossier / nom).exists():
-            image_vers(dossier / nom, sortie / nom, GRAVURE, 0.55)
+            image_vers(dossier / nom, sortie / nom, GRAVURE, 0.3)
     cadre(dossier / 'cadre.png', sortie / 'cadre.png')
     grain(dossier / 'grain.png', sortie / 'grain.png')
     print(theme, ':', sorted(p.name for p in sortie.iterdir()))
