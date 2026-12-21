@@ -30,6 +30,8 @@ TEINTE = 0.22   # mousse (vert tirant sur le jaune)
 # Couleurs de l'essai d'Elym (gradient map) : page #B5BDA8, boîtes #A9B199, bandes #A1AA90, titres de chapitre #919B7C
 # Voiles sombres posés sur les boîtes (bandes de titres, derniers écrits, saison…) : ils assombrissent
 # aussi en clair, avec une mousse très foncée, pour garder les mêmes différences que le thème foncé
+# Boîtes intérieures des codes (carnet, fiches) : plus foncées que le message, comme en foncé
+FORCES = {'15130F': '#99A187'}
 VOILES = {(14, 13, 10): (153, 163, 135), (10, 9, 7): (146, 156, 128), (22, 20, 15): (169, 177, 153), (31, 28, 22): (177, 185, 162)}
 def clair(r, g, b, theme=None):
     if (r, g, b) in VOILES:
@@ -73,6 +75,9 @@ def bloc(theme, avec_images=True):
     l.append('')
     l.append('\t/* Couleurs écrites en dur dans les feuilles */')
     for hx in sorted(hexes):
+        if hx in FORCES:
+            l.append('\t--h-%s: %s;' % (hx, FORCES[hx]))
+            continue
         c = clair(int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16), theme)
         l.append('\t--h-%s: #%02X%02X%02X;' % ((hx,) + c))
     for (r, g, b) in sorted(rgbs, key=lambda x: tuple(map(int, x))):
@@ -199,6 +204,14 @@ html[data-mode="clair"] #entete-1740 .rosette-entete { filter: drop-shadow(0 0 8
 html[data-mode="clair"] #entete-1740 .rosette-entete .fond-disque { fill: rgba(38, 46, 26, 0.55); }
 html[data-mode="clair"] #entete-1740 .rosette-entete .anneau { stroke: #E4E8D6; }
 html[data-mode="clair"] #entete-1740 .rosette-entete .trait { stroke: #F2F4EA; }
+
+/* Contours des avatars : pâles, un peu moins que la rosette */
+html[data-mode="clair"] :is(.avatar-rond-1740, img.avatar-rond-1740, #barre-1740 .barre-avatar, #panneau-comptes-1740 .pc-avatar, #panneau-journal-1740 .pj-avatar, .dernier-avatar, #presences-1740 .venue-ligne img),
+html[data-mode="clair"] body#modernbb .lettre-avatar-1740 img { outline-color: #CBD1BD !important; }
+html[data-mode="clair"] :is(.portrait-cadre-1740, .vp-portrait-cadre-1740) { border-color: #CBD1BD; }
+html[data-mode="clair"] :is(.postbody, #preview, .balises-1740) .content .medaillon-1740,
+html[data-mode="clair"] :is(.postbody, #preview, .balises-1740) .content .medaillon-1740::before,
+html[data-mode="clair"] :is(.postbody, #preview, .balises-1740) .content .medaillon-1740::after { border-color: #CBD1BD; }
 
 /* Blocs sombres du thème foncé (derniers écrits, bande des pastilles, tuiles du Grimoire,
    légende des groupes, bande du nom, saison, Veillée) : comme le titre de chapitre, #919B7C */

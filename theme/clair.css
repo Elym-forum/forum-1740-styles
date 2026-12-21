@@ -35,7 +35,7 @@ html[data-mode="clair"] {
 
 	/* Couleurs écrites en dur dans les feuilles */
 	--h-121110: #ABB49D;
-	--h-15130F: #ACB49E;
+	--h-15130F: #99A187;
 	--h-16140F: #A9B199;
 	--h-17150F: #ADB59F;
 	--h-1B1912: #B0B8A3;
@@ -145,7 +145,7 @@ html[data-mode="clair"][data-theme="rouille"] {
 
 	/* Couleurs écrites en dur dans les feuilles */
 	--h-121110: #ABB49D;
-	--h-15130F: #ACB49E;
+	--h-15130F: #99A187;
 	--h-16140F: #A9B199;
 	--h-17150F: #ADB59F;
 	--h-1B1912: #B0B8A3;
@@ -255,7 +255,7 @@ html[data-mode="clair"][data-theme="ocre"] {
 
 	/* Couleurs écrites en dur dans les feuilles */
 	--h-121110: #ABB49D;
-	--h-15130F: #ACB49E;
+	--h-15130F: #99A187;
 	--h-16140F: #A9B199;
 	--h-17150F: #ADB59F;
 	--h-1B1912: #B0B8A3;
@@ -386,6 +386,14 @@ html[data-mode="clair"] #entete-1740 .rosette-entete { filter: drop-shadow(0 0 8
 html[data-mode="clair"] #entete-1740 .rosette-entete .fond-disque { fill: rgba(38, 46, 26, 0.55); }
 html[data-mode="clair"] #entete-1740 .rosette-entete .anneau { stroke: #E4E8D6; }
 html[data-mode="clair"] #entete-1740 .rosette-entete .trait { stroke: #F2F4EA; }
+
+/* Contours des avatars : pâles, un peu moins que la rosette */
+html[data-mode="clair"] :is(.avatar-rond-1740, img.avatar-rond-1740, #barre-1740 .barre-avatar, #panneau-comptes-1740 .pc-avatar, #panneau-journal-1740 .pj-avatar, .dernier-avatar, #presences-1740 .venue-ligne img),
+html[data-mode="clair"] body#modernbb .lettre-avatar-1740 img { outline-color: #CBD1BD !important; }
+html[data-mode="clair"] :is(.portrait-cadre-1740, .vp-portrait-cadre-1740) { border-color: #CBD1BD; }
+html[data-mode="clair"] :is(.postbody, #preview, .balises-1740) .content .medaillon-1740,
+html[data-mode="clair"] :is(.postbody, #preview, .balises-1740) .content .medaillon-1740::before,
+html[data-mode="clair"] :is(.postbody, #preview, .balises-1740) .content .medaillon-1740::after { border-color: #CBD1BD; }
 
 /* Blocs sombres du thème foncé (derniers écrits, bande des pastilles, tuiles du Grimoire,
    légende des groupes, bande du nom, saison, Veillée) : comme le titre de chapitre, #919B7C */
