@@ -584,3 +584,65 @@ html body#modernbb #main-content #cp-main dd a[onclick] {
 @media (max-width: 760px) {
 	body#modernbb #main-content fieldset dl { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Mentions : suggestions de pseudos en tapant @ dans l'éditeur ----------
+   Liste créée par le script (initMentions1740), posée à droite du curseur. */
+#mentions-1740 {
+	position: absolute;
+	z-index: 10050;
+	width: 260px;
+	max-width: calc(100vw - 24px);
+	background: var(--surface-pleine) var(--img-grain);
+	border: 1px solid var(--ligne-forte);
+	outline: 1px solid var(--ligne);
+	outline-offset: 3px;
+	box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+	font-family: 'Alegreya', Georgia, serif;
+	color: var(--texte);
+}
+#mentions-1740[hidden] { display: none; }
+#mentions-1740 .mn-tete {
+	padding: 8px 16px;
+	border-bottom: 1px solid var(--ligne);
+	font-family: 'Alegreya SC', Georgia, serif;
+	font-size: 14px;
+	letter-spacing: 0.08em;
+	color: var(--texte-doux);
+}
+#mentions-1740 ul { list-style: none; margin: 0; padding: 6px 0; max-height: 220px; overflow-y: auto; }
+#mentions-1740 li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 2px 8px;
+	padding: 8px; /* même espace tout autour de l'avatar, mesuré depuis l'intérieur de la barre */
+	border-left: 2px solid transparent;
+	cursor: pointer;
+}
+#mentions-1740 li[aria-selected="true"], #mentions-1740 li:hover {
+	background: rgba(var(--r-10-9-7, 10, 9, 7), 0.45);
+	border-left-color: var(--ame, var(--accent));
+}
+#mentions-1740 .mn-avatar {
+	flex: none;
+	width: 22px;
+	height: 28px;
+	object-fit: cover;
+	background: var(--h-121110, #121110);
+	outline: 1px solid var(--accent);
+	outline-offset: 2px;
+}
+#mentions-1740 .mn-nom { font-size: 16px; line-height: 1.2; color: var(--ame, var(--texte-clair)); }
+#mentions-1740 .mn-nom mark { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+#mentions-1740 .mn-vide { padding: 10px 16px; font-style: italic; font-size: 15px; color: var(--texte-doux); }
+#mentions-1740 .mn-pied {
+	padding: 6px 16px;
+	border-top: 1px solid var(--ligne);
+	font-style: italic;
+	font-size: 14px;
+	color: var(--texte-doux);
+}
+html[data-mode="clair"] #mentions-1740 { box-shadow: 0 10px 24px rgba(40, 48, 28, 0.25); }
+html[data-mode="clair"] #mentions-1740 li[aria-selected="true"], html[data-mode="clair"] #mentions-1740 li:hover { background: #99A187; }
+html[data-mode="clair"] #mentions-1740 .mn-avatar { outline-color: #CBD1BD; }
+html[data-mode="clair"] #mentions-1740 li[style] .mn-nom { filter: brightness(0.55); }

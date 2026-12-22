@@ -6710,6 +6710,288 @@
 		}).catch(function () { /* le Veilleur ne répond pas : le message reste tel quel */ });
 	}
 
+	/* ------------------------------------------------------------------
+	   Mentions : en tapant @ puis une lettre dans l'éditeur, une liste de
+	   pseudos s'ouvre à droite du texte (ou en dessous s'il manque de place).
+	   Flèches pour choisir, Entrée, Tab ou un clic pour insérer @"Pseudo",
+	   Échap pour fermer. Marche en mode visuel (cadre de SCEditor), en mode
+	   source et dans une zone de texte simple.
+	   Les membres viennent du recensement (/memberlist), gardés 6 h.
+	   ------------------------------------------------------------------ */
+	var CLE_MEMBRES_MENTIONS = 'membres-mentions-1740';
+	var membresMentions1740 = null;
+	function lireMembresPage1740(html, liste, vus) {
+		var doc = new DOMParser().parseFromString(html, 'text/html');
+		var ajoutes = 0;
+		function ajouter(nom, url, couleur, avatar) {
+			nom = (nom || '').replace(/\s+/g, ' ').trim();
+			var id = (url || '').match(/\/u(\d+)/);
+			if (!nom || !id || vus[id[1]]) { return; }
+			vus[id[1]] = 1;
+			liste.push({ id: id[1], nom: nom, couleur: couleur || '', avatar: avatar || '' });
+			ajoutes++;
+		}
+		function couleurDe(el) {
+			var c = el && $('[style*="color"]', el);
+			var m = c && (c.getAttribute('style') || '').match(/color\s*:\s*(#[0-9a-f]{3,6}|rgb[^;)]*\))/i);
+			return m ? m[1] : '';
+		}
+		function imageDe(el) {
+			var im = el && $$('img', el).filter(function (i) { return !/\/i\/fa\/|icon_|\.gif$/i.test(i.getAttribute('src') || ''); })[0];
+			return im ? im.getAttribute('src') : '';
+		}
+		var cartes = $$('.ame-1740', doc);
+		if (cartes.length) {
+			cartes.forEach(function (c) {
+				var lien = $('.ame-nom-1740 a', c) || $('a[href*="/u"]', c);
+				ajouter($('.ame-nom-1740', c) ? $('.ame-nom-1740', c).textContent : (lien && lien.textContent), c.getAttribute('data-profil') || (lien && lien.getAttribute('href')), couleurDe(c), imageDe($('.ame-medaillon-1740', c) || c));
+			});
+		} else {
+			$$('a[href]', doc).forEach(function (a) {
+				if (!/^(https?:\/\/[^\/]+)?\/u\d+$/.test(a.getAttribute('href'))) { return; }
+				var bloc = a.closest('tr, li, .member, [class*="member"]') || a.parentNode;
+				ajouter(a.textContent, a.getAttribute('href'), couleurDe(a) || couleurDe(bloc), imageDe(bloc));
+			});
+		}
+		var suite = $$('a[href*="/memberlist?"][href*="start="]', doc).map(function (a) { return +((a.getAttribute('href').match(/start=(\d+)/) || [])[1] || 0); });
+		return { ajoutes: ajoutes, starts: suite };
+	}
+	function chargerMembresMentions1740() {
+		if (membresMentions1740) { return Promise.resolve(membresMentions1740); }
+		try {
+			var g = JSON.parse(localStorage.getItem(CLE_MEMBRES_MENTIONS) || 'null');
+			if (g && g.t && Date.now() - g.t < 6 * 3600 * 1000 && g.l && g.l.length) { membresMentions1740 = g.l; return Promise.resolve(g.l); }
+		} catch (e) { /* pas de copie gardée */ }
+		var liste = [], vus = {}, faits = {}, aFaire = [0];
+		function suivante() {
+			var start = aFaire.shift();
+			if (start === undefined || Object.keys(faits).length >= 15) { return Promise.resolve(); }
+			if (faits[start]) { return suivante(); }
+			faits[start] = 1;
+			return fetch('/memberlist?mode=username&order=ASC&start=' + start, { credentials: 'same-origin' })
+				.then(function (r) { return r.text(); })
+				.then(function (html) {
+					var res = lireMembresPage1740(html, liste, vus);
+					res.starts.forEach(function (s) { if (!faits[s] && aFaire.indexOf(s) === -1) { aFaire.push(s); } });
+					return suivante();
+				});
+		}
+		return suivante().then(function () {
+			liste.sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+			membresMentions1740 = liste;
+			try { localStorage.setItem(CLE_MEMBRES_MENTIONS, JSON.stringify({ t: Date.now(), l: liste })); } catch (e) { /* stockage plein */ }
+			return liste;
+		});
+	}
+	function filtrerMentions1740(liste, q) {
+		var n = function (t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+		var qn = n(q), debut = [], dedans = [];
+		liste.forEach(function (m) {
+			var i = n(m.nom).indexOf(qn);
+			if (i === 0) { debut.push({ m: m, i: 0 }); }
+			else if (i > 0) { dedans.push({ m: m, i: i }); }
+		});
+		return debut.concat(dedans).slice(0, 8);
+	}
+	/* Position du curseur dans une zone de texte : copie invisible de la zone, mesurée */
+	function curseurZone1740(ta) {
+		var st = getComputedStyle(ta), copie = document.createElement('div');
+		['boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'textTransform', 'wordSpacing', 'tabSize'].forEach(function (p) { copie.style[p] = st[p]; });
+		copie.style.position = 'absolute';
+		copie.style.visibility = 'hidden';
+		copie.style.whiteSpace = 'pre-wrap';
+		copie.style.wordWrap = 'break-word';
+		copie.style.overflow = 'hidden';
+		copie.style.top = '0';
+		copie.style.left = '-9999px';
+		copie.textContent = ta.value.substring(0, ta.selectionStart);
+		var marque = document.createElement('span');
+		marque.textContent = '\u200b';
+		copie.appendChild(marque);
+		document.body.appendChild(copie);
+		var r = ta.getBoundingClientRect();
+		var x = r.left + marque.offsetLeft - ta.scrollLeft, y = r.top + marque.offsetTop - ta.scrollTop;
+		var h = marque.offsetHeight || parseFloat(st.lineHeight) || 20;
+		copie.remove();
+		return { gauche: x, haut: y, bas: y + h };
+	}
+	var MOTIF_MENTION_1740 = /(?:^|[\s(\[>"\u00a0])@(?:"([^"\n@]{0,30})|([^\s"@]{1,30}))$/;
+	function initMentions1740() {
+		if (!window.fetch || !window.DOMParser) { return; }
+		var boite = null, choix = [], actif = 0, cible = null;
+		function fermer() {
+			if (boite) { boite.hidden = true; }
+			cible = null;
+		}
+		function creerBoite() {
+			boite = document.createElement('div');
+			boite.id = 'mentions-1740';
+			boite.hidden = true;
+			boite.innerHTML = '<div class="mn-tete">Mentionner une âme</div><ul role="listbox" aria-label="Pseudos"></ul><div class="mn-pied">\u2191 \u2193 pour choisir, Entrée pour insérer</div>';
+			// mousedown : garder le curseur dans l'éditeur au moment du clic
+			boite.addEventListener('mousedown', function (e) {
+				e.preventDefault();
+				var li = e.target.closest('li[data-i]');
+				if (li) { inserer(+li.getAttribute('data-i')); }
+			});
+			boite.addEventListener('mousemove', function (e) {
+				var li = e.target.closest('li[data-i]');
+				if (li && +li.getAttribute('data-i') !== actif) { actif = +li.getAttribute('data-i'); marquer(); }
+			});
+			document.body.appendChild(boite);
+		}
+		function echapper(t) { return t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+		function marquer() {
+			$$('li[data-i]', boite).forEach(function (li) { li.setAttribute('aria-selected', String(+li.getAttribute('data-i') === actif)); });
+			var li = $('li[aria-selected="true"]', boite);
+			if (li && li.scrollIntoView) { li.scrollIntoView({ block: 'nearest' }); }
+		}
+		function afficher(q, pos) {
+			if (!boite) { creerBoite(); }
+			choix = filtrerMentions1740(membresMentions1740 || [], q);
+			actif = 0;
+			var ul = $('ul', boite);
+			if (!choix.length) {
+				ul.innerHTML = '<li class="mn-vide">Aucune âme ne porte ce nom</li>';
+			} else {
+				ul.innerHTML = choix.map(function (c, i) {
+					var nom = c.m.nom, qn = q.length;
+					var html = echapper(nom.substring(0, c.i)) + '<mark>' + echapper(nom.substring(c.i, c.i + qn)) + '</mark>' + echapper(nom.substring(c.i + qn));
+					var av = c.m.avatar ? '<img class="mn-avatar" src="' + echapper(c.m.avatar) + '" alt="" width="22" height="28" loading="lazy">' : '<span class="mn-avatar" aria-hidden="true"></span>';
+					return '<li role="option" data-i="' + i + '"' + (c.m.couleur ? ' style="--ame:' + echapper(c.m.couleur) + '"' : '') + '>' + av + '<span class="mn-nom">' + html + '</span></li>';
+				}).join('');
+			}
+			marquer();
+			boite.hidden = false;
+			// À droite du texte ; en dessous s'il manque de place
+			var l = boite.offsetWidth, vw = document.documentElement.clientWidth, sx = window.pageXOffset, sy = window.pageYOffset;
+			var x = pos.gauche + 12, y = pos.haut - 8;
+			if (x + l > vw - 12) { x = Math.max(12, Math.min(pos.gauche, vw - l - 12)); y = pos.bas + 8; }
+			boite.style.left = (x + sx) + 'px';
+			boite.style.top = (y + sy) + 'px';
+		}
+		/* Lecture du texte juste avant le curseur, selon l'éditeur */
+		function etatCadre(cadre) {
+			var doc = cadre.contentDocument, sel = doc && doc.getSelection();
+			if (!sel || !sel.rangeCount || !sel.isCollapsed) { return null; }
+			var noeud = sel.focusNode, off = sel.focusOffset;
+			if (!noeud || noeud.nodeType !== 3) { return null; }
+			var m = noeud.data.substring(0, off).match(MOTIF_MENTION_1740);
+			if (!m) { return null; }
+			var r = doc.createRange();
+			r.setStart(noeud, off); r.setEnd(noeud, off);
+			var rect = r.getClientRects()[0] || r.getBoundingClientRect();
+			if (!rect || (!rect.left && !rect.top)) { var tmp = doc.createRange(); tmp.setStart(noeud, Math.max(0, off - 1)); tmp.setEnd(noeud, off); rect = tmp.getBoundingClientRect(); }
+			var rc = cadre.getBoundingClientRect();
+			var q = m[1] !== undefined ? m[1] : m[2];
+			return { q: q, long: m[0].length - m[0].indexOf('@'), noeud: noeud, off: off, pos: { gauche: rc.left + rect.right, haut: rc.top + rect.top, bas: rc.top + rect.bottom } };
+		}
+		function etatZone(ta) {
+			if (ta.selectionStart !== ta.selectionEnd) { return null; }
+			var m = ta.value.substring(0, ta.selectionStart).match(MOTIF_MENTION_1740);
+			if (!m) { return null; }
+			var q = m[1] !== undefined ? m[1] : m[2];
+			return { q: q, long: m[0].length - m[0].indexOf('@'), pos: curseurZone1740(ta) };
+		}
+		function verifier(source) {
+			var e = source.cadre ? etatCadre(source.cadre) : etatZone(source.zone);
+			if (!e || !e.q.length) { fermer(); return; }
+			cible = { source: source, etat: e };
+			chargerMembresMentions1740().then(function () {
+				if (cible && cible.etat === e) { afficher(e.q, e.pos); }
+			}).catch(fermer);
+		}
+		function inserer(i) {
+			var c = choix[i];
+			if (!c || !cible) { fermer(); return; }
+			var texte = (/\s/.test(c.m.nom) ? '@"' + c.m.nom + '"' : '@' + c.m.nom) + ' ';
+			var e = cible.etat, s = cible.source;
+			if (s.cadre) {
+				var doc = s.cadre.contentDocument, r = doc.createRange();
+				r.setStart(e.noeud, e.off - e.long); r.setEnd(e.noeud, e.off);
+				r.deleteContents();
+				var t = doc.createTextNode(texte.replace(/ $/, '\u00a0'));
+				r.insertNode(t);
+				var sel = doc.getSelection(), apres = doc.createRange();
+				apres.setStartAfter(t); apres.collapse(true);
+				sel.removeAllRanges(); sel.addRange(apres);
+				var ta = s.textarea, inst = ta ? instanceEditeur(ta) : null;
+				try { if (inst && inst.updateOriginal) { inst.updateOriginal(); } } catch (err) { /* SCEditor mettra la zone à jour à l'envoi */ }
+				s.cadre.contentWindow.focus();
+			} else {
+				var z = s.zone, fin = z.selectionStart, debut = fin - e.long;
+				z.value = z.value.substring(0, debut) + texte + z.value.substring(fin);
+				z.selectionStart = z.selectionEnd = debut + texte.length;
+				z.dispatchEvent(new Event('input', { bubbles: true }));
+				z.focus();
+			}
+			fermer();
+		}
+		function touche(ev) {
+			if (!boite || boite.hidden || !cible) { return; }
+			var k = ev.key;
+			if (k === 'ArrowDown' || k === 'ArrowUp') {
+				if (!choix.length) { return; }
+				ev.preventDefault(); ev.stopPropagation();
+				actif = (actif + (k === 'ArrowDown' ? 1 : choix.length - 1)) % choix.length;
+				marquer();
+			} else if (k === 'Enter' || k === 'Tab') {
+				if (!choix.length) { fermer(); return; }
+				ev.preventDefault(); ev.stopPropagation();
+				inserer(actif);
+			} else if (k === 'Escape') {
+				ev.preventDefault(); ev.stopPropagation();
+				fermer();
+			}
+		}
+		function relache(source) {
+			return function (ev) {
+				if (/^(Escape|Shift|Control|Alt|Meta)$/.test(ev.key)) { return; }
+				if (/^(ArrowDown|ArrowUp|Enter|Tab)$/.test(ev.key) && boite && !boite.hidden) { return; }
+				verifier(source);
+			};
+		}
+		function brancherCadre(cadre) {
+			var doc;
+			try { doc = cadre.contentDocument; } catch (e) { return; }
+			if (!doc || doc.mentions1740) { return; }
+			doc.mentions1740 = true;
+			var conteneur = cadre.closest('.sceditor-container');
+			var ta = conteneur && conteneur.parentNode ? $('textarea#text_editor_textarea, textarea[name="message"]', conteneur.parentNode) : null;
+			var source = { cadre: cadre, textarea: ta };
+			doc.addEventListener('keydown', touche, true);
+			doc.addEventListener('keyup', relache(source));
+			doc.addEventListener('mouseup', function () { verifier(source); });
+			doc.addEventListener('scroll', fermer);
+		}
+		function brancherZone(ta) {
+			if (ta.dataset.mentions1740) { return; }
+			ta.dataset.mentions1740 = '1';
+			var source = { zone: ta };
+			ta.addEventListener('keydown', touche, true);
+			ta.addEventListener('keyup', relache(source));
+			ta.addEventListener('click', function () { verifier(source); });
+			ta.addEventListener('scroll', fermer);
+			ta.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== ta) { fermer(); } }, 150); });
+		}
+		function chercher() {
+			$$('.sceditor-container iframe').forEach(brancherCadre);
+			// Mode source de SCEditor, ou zone de texte simple quand l'éditeur est désactivé
+			$$('.sceditor-container textarea, textarea#text_editor_textarea, textarea[name="message"]').forEach(function (ta) {
+				if (ta.offsetParent !== null) { brancherZone(ta); }
+			});
+		}
+		chercher();
+		var n = 0, minuterie = setInterval(function () { chercher(); if (++n > 40) { clearInterval(minuterie); } }, 750);
+		// Changement de mode (visuel / source) : SCEditor recrée parfois son cadre
+		document.addEventListener('click', function (e) {
+			if (e.target.closest && e.target.closest('.sceditor-button-source, .sceditor-button')) { setTimeout(chercher, 150); }
+			if (boite && !boite.hidden && !boite.contains(e.target)) { fermer(); }
+		});
+		window.addEventListener('resize', fermer);
+		window.addEventListener('scroll', function () { if (boite && !boite.hidden && cible) { verifier(cible.source); } }, { passive: true });
+	}
+
 	function demarrer() {
 		document.documentElement.classList.add('theme-1740');
 		lireReglages();
@@ -6755,6 +7037,7 @@
 		initCodes();
 		initSmileys();
 		initBalisesEditeur();
+		initMentions1740();
 		initCopierCodes();
 	}
 
